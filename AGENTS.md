@@ -14,7 +14,7 @@
 - **Direct Pushes Forbidden:** NEVER commit or push directly to `dev` or `master`.
 - **Local Commit Batching:** Batch commits locally before pushing feature branches to save GitHub Actions CI runner minutes.
 - **Pull Request Protocol:** Always submit Pull Requests against `dev`. All automated CI checks (`build-and-test`, `gitleaks`, formatting, dependency audits) must pass green before merging.
-- **Production Releases:** Releases are merged from `dev` to `master` and tagged using Semantic Versioning (`git tag -a vX.Y.Z`). Tagging triggers the automated release workflow.
+- **Production Releases:** Releases are merged from `dev` to `master` and tagged using Semantic Versioning (`git tag -a vX.Y.Z`). Before tagging, move `[Unreleased]` entries into a dated `[X.Y.Z]` section in `CHANGELOG.md`. Tagging triggers the automated release workflow.
 
 ---
 
@@ -38,7 +38,7 @@ Before submitting any Pull Request, every AI agent or developer MUST verify the 
    dotnet format ReVibranceGUI.sln --verify-no-changes
    ```
 5. **Documentation Integrity:**
-   - If user-facing functionality or requirements change, always update `README.md` and `TESTING.md`. Preserve existing unrelated comments and docstrings.
+   - If user-facing functionality or requirements change, always update `README.md`, `TESTING.md`, and the `[Unreleased]` section of `CHANGELOG.md`. Update `SECURITY.md` if security controls or threat boundaries change. Preserve existing unrelated comments and docstrings.
 
 ---
 
