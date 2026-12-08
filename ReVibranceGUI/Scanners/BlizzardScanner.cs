@@ -3,11 +3,21 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Microsoft.Win32;
+using ReVibranceGUI.Services;
 
 namespace ReVibranceGUI.Scanners
 {
     public class BlizzardScanner : IGameScanner
     {
+        private const string UninstallPath = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+        private readonly IRegistryReader _registry;
+
+        public BlizzardScanner() : this(WindowsRegistryReader.Instance) { }
+
+        internal BlizzardScanner(IRegistryReader registry)
+        {
+            _registry = registry;
+        }
         // Blizzard games map (Product Name -> Executable)
         private readonly Dictionary<string, string> _knownExecutables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -36,51 +46,39 @@ namespace ReVibranceGUI.Scanners
             try
             {
                 // Blizzard registers games in Uninstall key
-                string uninstallPath = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
-                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(uninstallPath))
+                foreach (string subkeyName in _registry.GetSubKeyNames(RegistryHive.LocalMachine, UninstallPath))
                 {
-                    if (key != null)
+                    string subPath = $@"{UninstallPath}\{subkeyName}";
+                    string publisher = _registry.GetValue(RegistryHive.LocalMachine, subPath, "Publisher");
+                    string displayName = _registry.GetValue(RegistryHive.LocalMachine, subPath, "DisplayName");
+                    string installLoc = _registry.GetValue(RegistryHive.LocalMachine, subPath, "InstallLocation");
+
+                    if (publisher != null && (publisher.Contains("Blizzard Entertainment") || publisher.Contains("Activision")))
                     {
-                        foreach (string subkeyName in key.GetSubKeyNames())
+                        // Filter out Battle.net app itself and entries missing DisplayName/InstallLocation
+                        if (string.IsNullOrWhiteSpace(displayName) || displayName == "Battle.net" || string.IsNullOrEmpty(installLoc))
+                            continue;
+
+                        string exeName = "unknown.exe";
+
+                        // Use lookup table
+                        if (_knownExecutables.TryGetValue(displayName, out string knownExe))
                         {
-                            using (RegistryKey subkey = key.OpenSubKey(subkeyName))
-                            {
-                                if (subkey != null)
-                                {
-                                    string publisher = subkey.GetValue("Publisher")?.ToString();
-                                    string displayName = subkey.GetValue("DisplayName")?.ToString();
-                                    string installLoc = subkey.GetValue("InstallLocation")?.ToString();
-
-                                    if (publisher != null && (publisher.Contains("Blizzard Entertainment") || publisher.Contains("Activision")))
-                                    {
-                                        // Filter out Battle.net app itself
-                                        if (displayName == "Battle.net" || string.IsNullOrEmpty(installLoc))
-                                            continue;
-
-                                        string exeName = "unknown.exe";
-
-                                        // Use lookup table
-                                        if (_knownExecutables.TryGetValue(displayName, out string knownExe))
-                                        {
-                                            exeName = knownExe;
-                                        }
-                                        else
-                                        {
-                                            // Fallback heuristic if unknown
-                                            exeName = FindExecutable(installLoc) ?? "unknown.exe";
-                                        }
-
-                                        games.Add(new GameInstall
-                                        {
-                                            Platform = "Battle.net",
-                                            Name = displayName,
-                                            InstallPath = installLoc,
-                                            ExeName = exeName
-                                        });
-                                    }
-                                }
-                            }
+                            exeName = knownExe;
                         }
+                        else
+                        {
+                            // Fallback heuristic if unknown
+                            exeName = FindExecutable(installLoc) ?? "unknown.exe";
+                        }
+
+                        games.Add(new GameInstall
+                        {
+                            Platform = "Battle.net",
+                            Name = displayName,
+                            InstallPath = installLoc,
+                            ExeName = exeName
+                        });
                     }
                 }
             }

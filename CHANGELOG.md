@@ -13,6 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `.NET 10 Support` and `WinGet Package Support` to the project roadmap.
 - Added [SECURITY.md](SECURITY.md) security policy and vulnerability disclosure guidelines.
 - Added [CHANGELOG.md](CHANGELOG.md) following Keep a Changelog format.
+- Expanded deterministic unit & headless E2E test suite to 113 CI-safe tests covering `VibranceAutomator`, all 4 game scanners, `DisplayManager`, `StartupManager`, `Logger`, `IconHelper`, `GlobalHotkey`, `ModernAmdVibranceProxy`, and sandboxed PowerShell updater dry-run E2E.
+- Added `[Trait("Category", "LocalE2E")]` interactive UI (`FlaUI.UIA3`) and theme verification tests in `LocalUiE2ETests.cs`.
+- Hardened CI pipeline (`.github/workflows/ci.yml`) with strict `dotnet format` enforcement, Cobertura code coverage reporting (`coverlet.runsettings`), minimum coverage threshold gate, TRX test artifacts, tag version injection, and release artifact smoke checks.
+
+### Fixed
+- **Saved Custom Resolutions:** Fixed `SettingsManager.Sanitize` rejecting spaced `DisplayResolution.ToString()` values (`1920 x 1080 @ 144 Hz`) on restart.
+- **AMD Vibrance Sync:** Prevented the 3-second hardware sync timer from resetting the UI slider to `50%` on AMD-only systems where ADL does not expose a saturation getter.
+- **Global Pause Hotkey:** Added `MOD_NOREPEAT` to `RegisterHotKey`, ensured the window handle is created on minimized `-startup` so hotkeys register immediately, and checked `EnablePauseHotkeyCheckBox` before registering on startup.
+- **Hardware Sync Race & Automator Retries:** Guarded against stale background hardware reads overwriting newer slider changes, moved `VibranceAutomator.Tick` map reads inside `_sync`, and kept failed profile applications/restores retryable.
+- **Corrupted Settings Backup:** Backed up unreadable `settings.json` files to `settings.json.bad` before falling back to defaults.
+- **Game Scanners:** Fixed `BlizzardScanner` null `DisplayName` handling and `SteamScanner` recursive path lookup for known subfolder executables (such as `cs2.exe`).
+
+### Security
+- **Fail-Closed Update Verification:** `UpdateService` now rejects updates when a `.sha256` checksum asset is missing, unreachable, or unparseable instead of skipping verification.
+- **Eliminated Elevated Staging Script Execution:** Disallowed UAC self-elevation (`runas`) when installed in write-protected directories so updater scripts in user-writable `%LOCALAPPDATA%` are never executed with administrator privileges.
+- **PowerShell Quote Escaping:** Escaped Unicode typographic single quotes (`U+2018`–`U+201B`) in addition to ASCII apostrophes in generated updater scripts.
 
 ---
 

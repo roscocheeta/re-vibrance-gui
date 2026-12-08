@@ -18,26 +18,31 @@ namespace ReVibranceGUI.Services
 
         private static string? CurrentExePath => Environment.ProcessPath;
 
-        public static bool IsEnabled()
+        public static bool IsEnabled() => IsEnabled(RunKeyPath);
+
+        internal static bool IsEnabled(string runKeyPath)
         {
-            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false);
+            using var key = Registry.CurrentUser.OpenSubKey(runKeyPath, writable: false);
             return key?.GetValue(ValueName) != null;
         }
 
-        public static void Enable()
+        public static void Enable() => Enable(RunKeyPath, CurrentExePath);
+
+        internal static void Enable(string runKeyPath, string? exe)
         {
-            string? exe = CurrentExePath;
             if (string.IsNullOrEmpty(exe)) throw new InvalidOperationException("Unable to determine executable path.");
 
-            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true)
-                ?? Registry.CurrentUser.CreateSubKey(RunKeyPath);
+            using var key = Registry.CurrentUser.OpenSubKey(runKeyPath, writable: true)
+                ?? Registry.CurrentUser.CreateSubKey(runKeyPath);
             key.SetValue(ValueName, BuildCommand(exe));
             Logger.Info($"Startup entry set: {BuildCommand(exe)}");
         }
 
-        public static void Disable()
+        public static void Disable() => Disable(RunKeyPath);
+
+        internal static void Disable(string runKeyPath)
         {
-            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+            using var key = Registry.CurrentUser.OpenSubKey(runKeyPath, writable: true);
             key?.DeleteValue(ValueName, throwOnMissingValue: false);
             Logger.Info("Startup entry removed.");
         }
@@ -46,14 +51,15 @@ namespace ReVibranceGUI.Services
         /// If an entry exists but points somewhere stale (e.g. the old broken .dll path,
         /// or the app was moved), rewrite it to the current exe.
         /// </summary>
-        public static void RepairIfStale()
+        public static void RepairIfStale() => RepairIfStale(RunKeyPath, CurrentExePath);
+
+        internal static void RepairIfStale(string runKeyPath, string? exe)
         {
             try
             {
-                string? exe = CurrentExePath;
                 if (string.IsNullOrEmpty(exe)) return;
 
-                using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+                using var key = Registry.CurrentUser.OpenSubKey(runKeyPath, writable: true);
                 if (key?.GetValue(ValueName) is string existing && existing != BuildCommand(exe))
                 {
                     key.SetValue(ValueName, BuildCommand(exe));

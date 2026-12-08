@@ -8,11 +8,17 @@ As a best practice, our test methods are named descriptively to act as self-docu
 
 ## 🧪 Test Architecture & Strategy
 
-### 1. In-Memory Native Seams (Fast Unit Tests)
-Instead of spinning up external drivers, physical GPU hardware, or external web servers, the test suite leverages in-memory seams:
-- **Vibrance Drivers:** Tested via clean in-memory `IVibranceProxy` fakes.
-- **Auto-Updater:** Tested via in-memory `HttpMessageHandler` streams without opening local TCP sockets or hitting the GitHub API. Validates release JSON parsing, version comparisons, package SHA256 integrity checks, and detached helper script generation.
-- The entire test suite (84+ tests) executes in under **1 second** on local developer machines and CI runners with **0 external dependencies**.
+### 1. In-Memory Native Seams & Deterministic E2E (CI-Safe)
+Instead of spinning up external drivers, physical GPU hardware, or external web servers, the CI test suite leverages internal seams (`InternalsVisibleTo`):
+- **Vibrance Drivers & Display Modes:** Tested via in-memory `IVibranceProxy` / `IAmdAdapter` fakes and `IDisplayNativeApi` fakes.
+- **Game Scanners:** Steam, Epic, GOG, and Blizzard scanners tested end-to-end against temporary filesystem manifests and in-memory `IRegistryReader` fixtures.
+- **Auto-Updater:** Tested via in-memory `HttpMessageHandler` streams (validating fail-closed SHA256 checks, version parsing, and protected-directory refusal) plus a real sandboxed PowerShell dry-run E2E test of `apply-update.ps1`.
+- The full CI-safe suite (**113 tests**) executes in ~2 seconds with **0 external dependencies**.
+
+### 2. Local Interactive UI & Visual E2E (`[Trait("Category", "LocalE2E")]`)
+WPF UI automation (`FlaUI.UIA3`) and theme palette verification tests live in `LocalUiE2ETests.cs` and are tagged with `[Trait("Category", "LocalE2E")]`:
+- Excluded automatically in headless Session 0 CI via `--filter "Category!=LocalE2E"`.
+- Run locally on Windows 10/11 against an isolated temp `REVIBRANCE_APPDATA_DIR` and unique `REVIBRANCE_INSTANCE_ID` so your real settings and running tray instance are never touched.
 
 ### 2. OS Integration Contract Tests (`OsIntegrationContractTests.cs`)
 To prevent silent integration failures at the Windows OS boundary, dedicated contract tests verify:
@@ -39,17 +45,22 @@ Every build runs automated Roslyn analyzers to prevent security and binding regr
 
 ## 🚀 Running Verification Commands
 
-### 1. Execute Unit & Contract Tests
+### 1. Execute CI-Safe Unit, Contract & Headless E2E Tests (with Coverage)
 ```bash
-dotnet test ReVibranceGUI.sln --configuration Release --verbosity normal
+dotnet test ReVibranceGUI.sln --configuration Release --filter "Category!=LocalE2E" --collect:"XPlat Code Coverage" --settings coverlet.runsettings --verbosity normal
 ```
 
-### 2. Audit Dependencies for Vulnerabilities
+### 2. Execute Local Interactive UI & Visual E2E Tests (Windows Desktop)
+```bash
+dotnet test ReVibranceGUI.sln --configuration Release --filter "Category=LocalE2E" --verbosity normal
+```
+
+### 3. Audit Dependencies for Vulnerabilities
 ```bash
 dotnet list package --vulnerable --include-transitive
 ```
 
-### 3. Verify Code Formatting
+### 4. Verify Code Formatting
 ```bash
 dotnet format ReVibranceGUI.sln --verify-no-changes
 ```

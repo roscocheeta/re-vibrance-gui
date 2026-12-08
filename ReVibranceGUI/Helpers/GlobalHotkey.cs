@@ -14,6 +14,7 @@ namespace ReVibranceGUI.Helpers
         private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
         private const int WM_HOTKEY = 0x0312;
+        internal const uint MOD_NOREPEAT = 0x4000;
 
         private HwndSource? _source;
         private readonly int _id;
@@ -42,14 +43,20 @@ namespace ReVibranceGUI.Helpers
             if (_source == null || key == Key.None) return false;
 
             uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
-            uint mod = 0;
+            uint mod = BuildModifierFlags(modifiers);
+
+            _isRegistered = RegisterHotKey(_source.Handle, _id, mod, vk);
+            return _isRegistered;
+        }
+
+        internal static uint BuildModifierFlags(ModifierKeys modifiers)
+        {
+            uint mod = MOD_NOREPEAT;
             if (modifiers.HasFlag(ModifierKeys.Alt)) mod |= 1;
             if (modifiers.HasFlag(ModifierKeys.Control)) mod |= 2;
             if (modifiers.HasFlag(ModifierKeys.Shift)) mod |= 4;
             if (modifiers.HasFlag(ModifierKeys.Windows)) mod |= 8;
-
-            _isRegistered = RegisterHotKey(_source.Handle, _id, mod, vk);
-            return _isRegistered;
+            return mod;
         }
 
         public void Unregister()

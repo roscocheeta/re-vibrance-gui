@@ -403,7 +403,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="40"/>
                                                 </Grid.ColumnDefinitions>
-                                                <Slider Minimum="0" Maximum="100" Value="{Binding VibranceLevel, Mode=TwoWay}" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,10,0" ValueChanged="GameSlider_ValueChanged"/>
+                                                <Slider Minimum="0" Maximum="100" Value="{Binding VibranceLevel, Mode=TwoWay}" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,10,0" ValueChanged="GameSlider_ValueChanged" AutomationProperties.AutomationId="GameVibranceSlider" AutomationProperties.Name="Game Vibrance"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding VibranceLevel, StringFormat={}{0}%}" Foreground="{DynamicResource SecondaryTextForeground}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                                             </Grid>
 
@@ -415,7 +415,7 @@
                                                         <ColumnDefinition Width="*"/>
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Text="Target Display" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryTextForeground}"/>
-                                                    <ComboBox Grid.Column="1" SelectedValue="{Binding TargetDisplay, Mode=TwoWay}" SelectedValuePath="Content" FontSize="12" Padding="4" SelectionChanged="Setting_Changed" Background="{DynamicResource SectionBackground}" Foreground="{DynamicResource TextForeground}">
+                                                    <ComboBox Grid.Column="1" SelectedValue="{Binding TargetDisplay, Mode=TwoWay}" SelectedValuePath="Content" FontSize="12" Padding="4" SelectionChanged="Setting_Changed" Background="{DynamicResource SectionBackground}" Foreground="{DynamicResource TextForeground}" AutomationProperties.AutomationId="TargetDisplayCombo" AutomationProperties.Name="Target Display">
                                                         <ComboBoxItem Content="Primary"/>
                                                         <ComboBoxItem Content="All"/>
                                                     </ComboBox>
@@ -428,23 +428,24 @@
                                                         <ColumnDefinition Width="*"/>
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Text="Custom Resolution" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryTextForeground}"/>
-                                                    <CheckBox x:Name="ResCheck" Grid.Column="1" IsChecked="{Binding ChangeResolution, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" Click="Setting_Changed"/>
+                                                    <CheckBox x:Name="ResCheck" Grid.Column="1" IsChecked="{Binding ChangeResolution, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" Click="Setting_Changed" AutomationProperties.AutomationId="CustomResolutionCheckBox" AutomationProperties.Name="Custom Resolution"/>
                                                     
                                                     <ComboBox Grid.Column="2" 
                                                               Visibility="{Binding IsChecked, ElementName=ResCheck, Converter={StaticResource BoolToVis}}"
                                                               ItemsSource="{Binding DataContext.AvailableResolutions, RelativeSource={RelativeSource AncestorType=Window}}" 
                                                               SelectedItem="{Binding TargetResolution, Mode=TwoWay}" 
                                                               FontSize="12" Padding="4" SelectionChanged="Setting_Changed"
-                                                              Background="{DynamicResource SectionBackground}" Foreground="{DynamicResource TextForeground}"/>
+                                                              Background="{DynamicResource SectionBackground}" Foreground="{DynamicResource TextForeground}"
+                                                              AutomationProperties.AutomationId="TargetResolutionCombo" AutomationProperties.Name="Target Resolution"/>
                                                 </Grid>
                                             </StackPanel>
                                         </StackPanel>
                                         
                                         <!-- Advanced Toggle -->
-                                        <ToggleButton x:Name="AdvToggle" Grid.Column="2" Content="⚙️" Width="28" Height="28" Style="{StaticResource IconToggleStyle}" VerticalAlignment="Top" FontSize="14" Margin="0,0,5,0" ToolTip="Advanced Settings"/>
+                                        <ToggleButton x:Name="AdvToggle" Grid.Column="2" Content="⚙️" Width="28" Height="28" Style="{StaticResource IconToggleStyle}" VerticalAlignment="Top" FontSize="14" Margin="0,0,5,0" ToolTip="Advanced Settings" AutomationProperties.AutomationId="AdvancedSettingsToggle" AutomationProperties.Name="Advanced Settings"/>
                                         
                                         <!-- Remove -->
-                                        <Button Grid.Column="3" Content="✕" Width="28" Height="28" Background="Transparent" Foreground="#FF6B6B" BorderThickness="0" Cursor="Hand" Click="RemoveProcess_Click" FontWeight="Bold" FontSize="14" VerticalAlignment="Top"/>
+                                        <Button Grid.Column="3" Content="✕" Width="28" Height="28" Background="Transparent" Foreground="#FF6B6B" BorderThickness="0" Cursor="Hand" Click="RemoveProcess_Click" FontWeight="Bold" FontSize="14" VerticalAlignment="Top" AutomationProperties.AutomationId="RemoveGameButton" AutomationProperties.Name="Remove Game"/>
                                     </Grid>
                                 </Border>
                             </Grid>

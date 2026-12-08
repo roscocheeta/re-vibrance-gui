@@ -33,7 +33,12 @@ namespace ReVibranceGUI
 
             base.OnStartup(e);
 
-            _instanceMutex = new Mutex(initiallyOwned: true, MutexName, out bool createdNew);
+            string? testInstance = Environment.GetEnvironmentVariable("REVIBRANCE_INSTANCE_ID");
+            string mutexName = !string.IsNullOrWhiteSpace(testInstance) && testInstance.All(char.IsLetterOrDigit)
+                ? $"{MutexName}.{testInstance}"
+                : MutexName;
+
+            _instanceMutex = new Mutex(initiallyOwned: true, mutexName, out bool createdNew);
             if (!createdNew)
             {
                 System.Windows.MessageBox.Show(
@@ -65,6 +70,12 @@ namespace ReVibranceGUI
             if (!(isStartup && settings.MinimizeToTray))
             {
                 mainWindow.Show();
+            }
+            else
+            {
+                // Ensure the HWND is created without displaying the window so OnSourceInitialized
+                // runs and registers the global pause hotkey even on silent minimized startup.
+                new System.Windows.Interop.WindowInteropHelper(mainWindow).EnsureHandle();
             }
         }
 
