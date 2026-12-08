@@ -44,6 +44,8 @@ ReVibranceGUI enforces strict compile-time Roslyn analyzers and security audits:
 4. **URL Whitelisting:** Any hyperlink or shell navigation via `Process.Start` must enforce `Uri.UriSchemeHttps` or `Uri.UriSchemeHttp`.
 5. **Path Quoting:** All registry entries and process invocations must quote paths containing spaces (CWE-428).
 
+> **Reporting a Security Vulnerability?** Please do not open a public issue. Follow the private disclosure instructions in [SECURITY.md](SECURITY.md).
+
 ---
 
 ## 🧪 Pre-Submission Checklist
@@ -61,4 +63,4 @@ dotnet list package --vulnerable --include-transitive
 dotnet format ReVibranceGUI.sln --verify-no-changes
 ```
 
-Once all checks pass, push your branch and open a Pull Request targeting `dev`. CI will run automated builds, tests, Gitleaks secret scans, and CodeQL security analysis.
+Once all checks pass, update the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md) for any user-facing changes, then push your branch and open a Pull Request targeting `dev`. CI will run automated builds, tests, Gitleaks secret scans, and CodeQL security analysis.
