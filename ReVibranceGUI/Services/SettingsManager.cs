@@ -22,7 +22,9 @@ namespace ReVibranceGUI.Services
         private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
         public static string DefaultPath { get; } = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            Environment.GetEnvironmentVariable("REVIBRANCE_APPDATA_DIR") is { Length: > 0 } customAppData
+                ? customAppData
+                : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "ReVibranceGUI", "settings.json");
 
         public static AppSettings Load() => Load(DefaultPath);
@@ -41,6 +43,17 @@ namespace ReVibranceGUI.Services
             catch (Exception ex)
             {
                 Logger.Error($"Failed to load settings from {path}; using defaults", ex);
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        File.Copy(path, path + ".bad", overwrite: true);
+                    }
+                }
+                catch (Exception backupEx)
+                {
+                    Logger.Warn($"Failed to back up unreadable settings file {path}", backupEx);
+                }
             }
             return new AppSettings();
         }
@@ -95,10 +108,14 @@ namespace ReVibranceGUI.Services
                         p.ExePath = string.Empty;
                     }
 
-                    // Validate TargetResolution format (e.g. 1920x1080 or 1920x1080@144Hz)
+                    // Validate TargetResolution format (supports both compact "1920x1080@144Hz"
+                    // and DisplayResolution.ToString() spaced format "1920 x 1080 @ 144 Hz")
                     if (!string.IsNullOrWhiteSpace(p.TargetResolution))
                     {
-                        if (p.TargetResolution.Length > 50 || !System.Text.RegularExpressions.Regex.IsMatch(p.TargetResolution, @"^\d{3,5}x\d{3,5}(@\d{1,3}Hz)?$"))
+                        if (p.TargetResolution.Length > 50 || !System.Text.RegularExpressions.Regex.IsMatch(
+                            p.TargetResolution.Trim(),
+                            @"^\d{3,5}\s*x\s*\d{3,5}(\s*@\s*\d{1,4}\s*Hz)?$",
+                            System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                         {
                             p.TargetResolution = string.Empty;
                         }

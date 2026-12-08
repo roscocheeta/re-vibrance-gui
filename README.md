@@ -36,7 +36,7 @@ This project is a complete C# WPF / .NET 8 architectural rewrite of the original
 - **Auto-Start Monitoring:** Automatically begin monitoring games when ReVibranceGUI launches.
 - **System Tray Controls:** Right-click the system tray icon to pause, resume, or exit the application.
 - **Global Pause Hotkey:** Easily pause and resume vibrance adjustments using a custom global keyboard shortcut.
-- **Native In-App Auto-Updater:** Automatically checks for GitHub releases, displays an interactive in-app update banner with release notes, verifies package SHA256 integrity, and applies updates with a single click without requiring UAC elevation for user-space installations.
+- **Native In-App Auto-Updater:** Automatically checks for GitHub releases, displays an interactive in-app update banner with release notes, enforces fail-closed SHA256 package verification, and applies updates in-place for user-writable portable installations without UAC elevation.
 
 ---
 

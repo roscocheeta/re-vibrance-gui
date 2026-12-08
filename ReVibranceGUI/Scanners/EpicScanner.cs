@@ -4,11 +4,22 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Microsoft.Win32;
+using ReVibranceGUI.Services;
 
 namespace ReVibranceGUI.Scanners
 {
     public class EpicScanner : IGameScanner
     {
+        private readonly IRegistryReader _registry;
+        private readonly string? _manifestPathOverride;
+
+        public EpicScanner() : this(WindowsRegistryReader.Instance, null) { }
+
+        internal EpicScanner(IRegistryReader registry, string? manifestPathOverride = null)
+        {
+            _registry = registry;
+            _manifestPathOverride = manifestPathOverride;
+        }
         public IEnumerable<GameInstall> Scan()
         {
             var games = new List<GameInstall>();
@@ -34,24 +45,25 @@ namespace ReVibranceGUI.Scanners
 
         private string GetManifestPath()
         {
+            if (!string.IsNullOrEmpty(_manifestPathOverride))
+            {
+                return _manifestPathOverride;
+            }
+
             try
             {
                 // Try 64-bit hive first
-                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher"))
+                string hklmPath = _registry.GetValue(RegistryHive.LocalMachine, @"SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher", "AppDataPath");
+                if (!string.IsNullOrEmpty(hklmPath))
                 {
-                    if (key?.GetValue("AppDataPath") is string appDataPath)
-                    {
-                        return Path.Combine(appDataPath, "Manifests");
-                    }
+                    return Path.Combine(hklmPath, "Manifests");
                 }
 
                 // Try Current User hive
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Epic Games\EpicGamesLauncher"))
+                string hkcuPath = _registry.GetValue(RegistryHive.CurrentUser, @"Software\Epic Games\EpicGamesLauncher", "AppDataPath");
+                if (!string.IsNullOrEmpty(hkcuPath))
                 {
-                    if (key?.GetValue("AppDataPath") is string appDataPath)
-                    {
-                        return Path.Combine(appDataPath, "Data", "Manifests");
-                    }
+                    return Path.Combine(hkcuPath, "Data", "Manifests");
                 }
             }
             catch { /* Ignore registry errors */ }

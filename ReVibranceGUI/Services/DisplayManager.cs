@@ -44,7 +44,7 @@ namespace ReVibranceGUI.Services
     public static class DisplayManager
     {
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct DISPLAY_DEVICE
+        internal struct DISPLAY_DEVICE
         {
             public int cb;
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
@@ -59,7 +59,7 @@ namespace ReVibranceGUI.Services
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct DEVMODE
+        internal struct DEVMODE
         {
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
             public string dmDeviceName;
@@ -95,14 +95,46 @@ namespace ReVibranceGUI.Services
             public int dmPanningHeight;
         }
 
-        private const int ENUM_CURRENT_SETTINGS = -1;
+        internal const int ENUM_CURRENT_SETTINGS = -1;
         // CDS_FULLSCREEN makes the mode change temporary: it is NOT written to the registry, and Windows
         // reverts it automatically if this process exits or crashes. (CDS_UPDATEREGISTRY would persist it.)
-        private const int CDS_FULLSCREEN = 0x04;
-        private const int CDS_TEST = 0x02;
-        private const int DISP_CHANGE_SUCCESSFUL = 0;
-        private const int DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = 0x1;
-        private const int DISPLAY_DEVICE_PRIMARY_DEVICE = 0x4;
+        internal const int CDS_FULLSCREEN = 0x04;
+        internal const int CDS_TEST = 0x02;
+        internal const int DISP_CHANGE_SUCCESSFUL = 0;
+        internal const int DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = 0x1;
+        internal const int DISPLAY_DEVICE_PRIMARY_DEVICE = 0x4;
+
+        internal interface IDisplayNativeApi
+        {
+            bool EnumDisplayDevices(string? lpDevice, uint iDevNum, ref DISPLAY_DEVICE lpDisplayDevice, uint dwFlags);
+            bool EnumDisplaySettings(string? lpszDeviceName, int iModeNum, ref DEVMODE lpDevMode);
+            int ChangeDisplaySettingsEx(string? lpszDeviceName, ref DEVMODE lpDevMode, IntPtr hwnd, uint dwflags, IntPtr lParam);
+            int ChangeDisplaySettingsExReset(string? lpszDeviceName, IntPtr lpDevMode, IntPtr hwnd, uint dwflags, IntPtr lParam);
+        }
+
+        private sealed class Win32DisplayNativeApi : IDisplayNativeApi
+        {
+            public static readonly Win32DisplayNativeApi Instance = new();
+            public bool EnumDisplayDevices(string? lpDevice, uint iDevNum, ref DISPLAY_DEVICE lpDisplayDevice, uint dwFlags)
+                => DisplayManager.EnumDisplayDevices(lpDevice, iDevNum, ref lpDisplayDevice, dwFlags);
+            public bool EnumDisplaySettings(string? lpszDeviceName, int iModeNum, ref DEVMODE lpDevMode)
+                => DisplayManager.EnumDisplaySettings(lpszDeviceName, iModeNum, ref lpDevMode);
+            public int ChangeDisplaySettingsEx(string? lpszDeviceName, ref DEVMODE lpDevMode, IntPtr hwnd, uint dwflags, IntPtr lParam)
+                => DisplayManager.ChangeDisplaySettingsEx(lpszDeviceName, ref lpDevMode, hwnd, dwflags, lParam);
+            public int ChangeDisplaySettingsExReset(string? lpszDeviceName, IntPtr lpDevMode, IntPtr hwnd, uint dwflags, IntPtr lParam)
+                => DisplayManager.ChangeDisplaySettingsExReset(lpszDeviceName, lpDevMode, hwnd, dwflags, lParam);
+        }
+
+        private static IDisplayNativeApi _nativeApi = Win32DisplayNativeApi.Instance;
+
+        internal static void SetNativeApiForTests(IDisplayNativeApi? api)
+        {
+            lock (ChangeLock)
+            {
+                _nativeApi = api ?? Win32DisplayNativeApi.Instance;
+                ChangedDevices.Clear();
+            }
+        }
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern bool EnumDisplayDevices(string? lpDevice, uint iDevNum, ref DISPLAY_DEVICE lpDisplayDevice, uint dwFlags);
@@ -132,7 +164,7 @@ namespace ReVibranceGUI.Services
             DISPLAY_DEVICE d = new();
             d.cb = Marshal.SizeOf(d);
 
-            while (EnumDisplayDevices(null, i, ref d, 0))
+            while (_nativeApi.EnumDisplayDevices(null, i, ref d, 0))
             {
                 if ((d.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) == DISPLAY_DEVICE_ATTACHED_TO_DESKTOP)
                 {
@@ -156,7 +188,7 @@ namespace ReVibranceGUI.Services
 
             int i = 0;
             var seen = new HashSet<string>();
-            while (EnumDisplaySettings(deviceName, i, ref vDevMode))
+            while (_nativeApi.EnumDisplaySettings(deviceName, i, ref vDevMode))
             {
                 if (vDevMode.dmBitsPerPel == 32)
                 {
@@ -182,7 +214,7 @@ namespace ReVibranceGUI.Services
             DEVMODE vDevMode = new();
             vDevMode.dmSize = (short)Marshal.SizeOf(vDevMode);
 
-            if (EnumDisplaySettings(deviceName, ENUM_CURRENT_SETTINGS, ref vDevMode))
+            if (_nativeApi.EnumDisplaySettings(deviceName, ENUM_CURRENT_SETTINGS, ref vDevMode))
             {
                 return new DisplayResolution
                 {
@@ -207,7 +239,7 @@ namespace ReVibranceGUI.Services
                 DEVMODE vDevMode = new();
                 vDevMode.dmSize = (short)Marshal.SizeOf(vDevMode);
 
-                if (!EnumDisplaySettings(deviceName, ENUM_CURRENT_SETTINGS, ref vDevMode))
+                if (!_nativeApi.EnumDisplaySettings(deviceName, ENUM_CURRENT_SETTINGS, ref vDevMode))
                 {
                     return false;
                 }
@@ -229,14 +261,14 @@ namespace ReVibranceGUI.Services
                 if (refreshRate > 0) vDevMode.dmFields |= 0x00400000; // DM_DISPLAYFREQUENCY
 
                 // Validate first so an unsupported mode can never blank the display.
-                int test = ChangeDisplaySettingsEx(deviceName, ref vDevMode, IntPtr.Zero, CDS_TEST, IntPtr.Zero);
+                int test = _nativeApi.ChangeDisplaySettingsEx(deviceName, ref vDevMode, IntPtr.Zero, CDS_TEST, IntPtr.Zero);
                 if (test != DISP_CHANGE_SUCCESSFUL)
                 {
                     Logger.Warn($"Display mode {width}x{height}@{refreshRate} rejected by driver (code {test}).");
                     return false;
                 }
 
-                int result = ChangeDisplaySettingsEx(deviceName, ref vDevMode, IntPtr.Zero, CDS_FULLSCREEN, IntPtr.Zero);
+                int result = _nativeApi.ChangeDisplaySettingsEx(deviceName, ref vDevMode, IntPtr.Zero, CDS_FULLSCREEN, IntPtr.Zero);
                 if (result == DISP_CHANGE_SUCCESSFUL)
                 {
                     ChangedDevices.Add(DeviceKey(deviceName));
@@ -254,7 +286,7 @@ namespace ReVibranceGUI.Services
             lock (ChangeLock)
             {
                 if (!ChangedDevices.Remove(DeviceKey(deviceName))) return;
-                ChangeDisplaySettingsExReset(deviceName, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+                _nativeApi.ChangeDisplaySettingsExReset(deviceName, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
             }
         }
 
@@ -268,7 +300,7 @@ namespace ReVibranceGUI.Services
             {
                 foreach (string key in ChangedDevices.ToList())
                 {
-                    ChangeDisplaySettingsExReset(key.Length == 0 ? null : key, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+                    _nativeApi.ChangeDisplaySettingsExReset(key.Length == 0 ? null : key, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
                 }
                 ChangedDevices.Clear();
             }
