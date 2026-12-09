@@ -13,12 +13,14 @@ Instead of spinning up external drivers, physical GPU hardware, or external web 
 - **Vibrance Drivers & Display Modes:** Tested via in-memory `IVibranceProxy` / `IAmdAdapter` fakes and `IDisplayNativeApi` fakes.
 - **Game Scanners:** Steam, Epic, GOG, and Blizzard scanners tested end-to-end against temporary filesystem manifests and in-memory `IRegistryReader` fixtures.
 - **Auto-Updater:** Tested via in-memory `HttpMessageHandler` streams (validating fail-closed SHA256 checks, version parsing, and protected-directory refusal) plus a real sandboxed PowerShell dry-run E2E test of `apply-update.ps1`.
-- The full CI-safe suite (**113 tests**) executes in ~2 seconds with **0 external dependencies**.
+- **Profile Sharing:** Tested via `ProfileSharingTests.cs` covering portable JSON export (local `ExePath` stripping), atomic file round-trips, raw-array compatibility, schema/size DoS guards, field sanitization, and duplicate-safe merging.
+- The full CI-safe suite (**119 tests**) executes in ~2 seconds with **0 external dependencies**.
 
-### 2. Local Interactive UI & Visual E2E (`[Trait("Category", "LocalE2E")]`)
-WPF UI automation (`FlaUI.UIA3`) and theme palette verification tests live in `LocalUiE2ETests.cs` and are tagged with `[Trait("Category", "LocalE2E")]`:
+### 2. Local Interactive UI & Visual Regression E2E (`[Trait("Category", "LocalE2E")]`)
+WPF UI automation (`FlaUI.UIA3`) and offscreen visual regression tests live in `LocalUiE2ETests.cs` and `VisualRegressionTests.cs`, tagged with `[Trait("Category", "LocalE2E")]`:
 - Excluded automatically in headless Session 0 CI via `--filter "Category!=LocalE2E"`.
 - Run locally on Windows 10/11 against an isolated temp `REVIBRANCE_APPDATA_DIR` and unique `REVIBRANCE_INSTANCE_ID` so your real settings and running tray instance are never touched.
+- **Visual Regression Snapshots (`[Trait("Category", "VisualRegression")]`):** Renders `MainWindow` offscreen via `RenderTargetBitmap` in Dark, Light, and UpdateBanner states and compares pixel-by-pixel against committed golden PNGs in `ReVibranceGUI.Tests/VisualBaselines/`. On mismatch, `.actual.png` and magenta-highlighted `.diff.png` artifacts are written to `TestResults/VisualDiffs/`. Run with `UPDATE_VISUAL_BASELINES=1` to refresh baselines after intentional UI changes.
 
 ### 2. OS Integration Contract Tests (`OsIntegrationContractTests.cs`)
 To prevent silent integration failures at the Windows OS boundary, dedicated contract tests verify:
@@ -50,9 +52,13 @@ Every build runs automated Roslyn analyzers to prevent security and binding regr
 dotnet test ReVibranceGUI.sln --configuration Release --filter "Category!=LocalE2E" --collect:"XPlat Code Coverage" --settings coverlet.runsettings --verbosity normal
 ```
 
-### 2. Execute Local Interactive UI & Visual E2E Tests (Windows Desktop)
+### 2. Execute Local Interactive UI & Visual Regression Tests (Windows Desktop)
 ```bash
+# Run all LocalE2E tests (FlaUI UIA3 + Visual Regression)
 dotnet test ReVibranceGUI.sln --configuration Release --filter "Category=LocalE2E" --verbosity normal
+
+# Run only Visual Regression snapshot tests
+dotnet test ReVibranceGUI.sln --configuration Release --filter "Category=VisualRegression" --verbosity normal
 ```
 
 ### 3. Audit Dependencies for Vulnerabilities
