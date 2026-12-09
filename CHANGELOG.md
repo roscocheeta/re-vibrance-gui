@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [1.1.0] - 2026-12-09
+
 ### Added
 - **Portable Profile Sharing:** Added `ProfileSharingService` and a minimal `⋯` overflow menu beside `+ Add Game` to export and import game profiles as portable `.json` bundles (automatically stripping local `ExePath` values for privacy, enforcing 2 MB / 500-profile bounds, sanitizing fields, and skipping duplicates on merge).
 - **Visual Regression UI Tests:** Added `VisualRegressionTests.cs` with committed golden PNG baselines (`ReVibranceGUI.Tests/VisualBaselines/`) verifying Dark mode, Light mode, and Update Banner layouts via `RenderTargetBitmap` with pixel-diff reporting.
@@ -149,7 +153,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic game manifest scanners for Steam, Epic Games, GOG, and Blizzard Battle.net.
 - Modern Dark/Light/Auto themes, atomic JSON settings persistence, and xUnit test suite.
 
-[Unreleased]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.0.9...HEAD
+[Unreleased]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.0.9...v1.1.0
 [1.0.9]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.0.8...v1.0.9
 [1.0.8]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.0.6...v1.0.7
