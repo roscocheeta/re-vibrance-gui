@@ -4,11 +4,22 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using ReVibranceGUI.Services;
 
 namespace ReVibranceGUI.Scanners
 {
     public class SteamScanner : IGameScanner
     {
+        private readonly IRegistryReader _registry;
+        private readonly string? _steamPathOverride;
+
+        public SteamScanner() : this(WindowsRegistryReader.Instance, null) { }
+
+        internal SteamScanner(IRegistryReader registry, string? steamPathOverride = null)
+        {
+            _registry = registry;
+            _steamPathOverride = steamPathOverride;
+        }
         // Simple mapping for common games to their known exe names since Steam manifests don't provide the exe
         private readonly Dictionary<string, string> _knownExecutables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -62,7 +73,7 @@ namespace ReVibranceGUI.Scanners
                         }
                         else
                         {
-                            game.ExePath = Path.Combine(game.InstallPath, game.ExeName);
+                            game.ExePath = ResolveKnownExecutablePath(game.InstallPath, game.ExeName);
                         }
 
                         games.Add(game);
@@ -75,21 +86,49 @@ namespace ReVibranceGUI.Scanners
 
         private string GetSteamPath()
         {
+            if (!string.IsNullOrEmpty(_steamPathOverride))
+            {
+                return _steamPathOverride;
+            }
+
             try
             {
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
-                {
-                    if (key != null)
-                    {
-                        return key.GetValue("SteamPath")?.ToString()?.Replace('/', '\\');
-                    }
-                }
+                return _registry.GetValue(RegistryHive.CurrentUser, @"Software\Valve\Steam", "SteamPath")?.Replace('/', '\\');
             }
             catch
             {
                 // Ignore registry errors
             }
             return null;
+        }
+
+        private static string ResolveKnownExecutablePath(string installPath, string exeName)
+        {
+            string directPath = Path.Combine(installPath, exeName);
+            if (File.Exists(directPath) || !Directory.Exists(installPath) || installPath.Contains(".."))
+            {
+                return directPath;
+            }
+
+            try
+            {
+                var options = new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    MaxRecursionDepth = 4,
+                    IgnoreInaccessible = true,
+                    AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System
+                };
+
+                var matches = Directory.GetFiles(installPath, exeName, options);
+                if (matches.Length > 0)
+                {
+                    return matches[0];
+                }
+            }
+            catch { }
+
+            return directPath;
         }
 
         private List<string> GetLibraryFolders(string steamPath)

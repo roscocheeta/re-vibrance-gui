@@ -53,9 +53,19 @@ public class UpdateService : IUpdateService, IDisposable
     private const string DefaultReleasesApiUrl = "https://api.github.com/repos/roscocheeta/re-vibrance-gui/releases/latest";
     private readonly HttpClient _httpClient;
     private readonly bool _disposeClient;
+    private readonly Func<ProcessStartInfo, Process?> _startProcess;
+    private readonly Action<int> _exitProcess;
     private bool _disposed;
 
     public UpdateService(HttpClient? httpClient = null)
+        : this(httpClient, startProcess: null, exitProcess: null)
+    {
+    }
+
+    internal UpdateService(
+        HttpClient? httpClient,
+        Func<ProcessStartInfo, Process?>? startProcess,
+        Action<int>? exitProcess)
     {
         if (httpClient != null)
         {
@@ -69,6 +79,9 @@ public class UpdateService : IUpdateService, IDisposable
             _httpClient.Timeout = TimeSpan.FromSeconds(15);
             _disposeClient = true;
         }
+
+        _startProcess = startProcess ?? Process.Start;
+        _exitProcess = exitProcess ?? Environment.Exit;
     }
 
     /// <summary>
@@ -252,30 +265,31 @@ public class UpdateService : IUpdateService, IDisposable
 
         Directory.CreateDirectory(baseUpdatesDir);
 
-        string? expectedSha256 = null;
-        if (!string.IsNullOrEmpty(update.Sha256Url))
+        // Fail closed: every update must have a downloadable, parseable SHA256 checksum asset.
+        if (string.IsNullOrEmpty(update.Sha256Url))
         {
-            progress?.Report(new UpdateProgress
-            {
-                Percentage = 0,
-                BytesDownloaded = 0,
-                TotalBytes = update.ZipSizeBytes,
-                StatusMessage = "Fetching checksum..."
-            });
+            throw new InvalidDataException("Release does not include a SHA256 checksum asset. Aborting update for security.");
+        }
 
-            try
+        progress?.Report(new UpdateProgress
+        {
+            Percentage = 0,
+            BytesDownloaded = 0,
+            TotalBytes = update.ZipSizeBytes,
+            StatusMessage = "Fetching checksum..."
+        });
+
+        string expectedSha256;
+        using (var shaResponse = await _httpClient.GetAsync(update.Sha256Url, ct).ConfigureAwait(false))
+        {
+            if (!shaResponse.IsSuccessStatusCode)
             {
-                using var shaResponse = await _httpClient.GetAsync(update.Sha256Url, ct).ConfigureAwait(false);
-                if (shaResponse.IsSuccessStatusCode)
-                {
-                    var rawSha = await shaResponse.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                    expectedSha256 = ExtractSha256Hash(rawSha);
-                }
+                throw new InvalidDataException($"Failed to download SHA256 checksum (HTTP {(int)shaResponse.StatusCode}). Aborting update.");
             }
-            catch (Exception ex)
-            {
-                Logger.Warn("Failed to download checksum file, proceeding with caution", ex);
-            }
+
+            var rawSha = await shaResponse.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            expectedSha256 = ExtractSha256Hash(rawSha)
+                ?? throw new InvalidDataException("Downloaded SHA256 checksum file did not contain a valid 64-character hex hash. Aborting update.");
         }
 
         string zipFilePath = Path.Combine(baseUpdatesDir, $"update-{update.TagName}.zip");
@@ -318,23 +332,20 @@ public class UpdateService : IUpdateService, IDisposable
             }
         }
 
-        // Verify SHA256 Checksum if available
-        if (!string.IsNullOrEmpty(expectedSha256))
+        // Unconditionally verify SHA256 checksum before extraction
+        progress?.Report(new UpdateProgress
         {
-            progress?.Report(new UpdateProgress
-            {
-                Percentage = 100,
-                BytesDownloaded = update.ZipSizeBytes,
-                TotalBytes = update.ZipSizeBytes,
-                StatusMessage = "Verifying package integrity..."
-            });
+            Percentage = 100,
+            BytesDownloaded = update.ZipSizeBytes,
+            TotalBytes = update.ZipSizeBytes,
+            StatusMessage = "Verifying package integrity..."
+        });
 
-            bool verified = await VerifyFileChecksumAsync(zipFilePath, expectedSha256, ct).ConfigureAwait(false);
-            if (!verified)
-            {
-                try { File.Delete(zipFilePath); } catch { }
-                throw new InvalidDataException("Package integrity verification failed! The downloaded file's SHA256 checksum does not match.");
-            }
+        bool verified = await VerifyFileChecksumAsync(zipFilePath, expectedSha256, ct).ConfigureAwait(false);
+        if (!verified)
+        {
+            try { File.Delete(zipFilePath); } catch { }
+            throw new InvalidDataException("Package integrity verification failed! The downloaded file's SHA256 checksum does not match.");
         }
 
         // Extract to staging directory
@@ -404,14 +415,28 @@ public class UpdateService : IUpdateService, IDisposable
     }
 
     /// <summary>
+    /// Escapes all characters that PowerShell treats as single-quote string delimiters
+    /// (ASCII apostrophe plus Unicode typographic single quotes U+2018..U+201B).
+    /// </summary>
+    internal static string EscapePowerShellSingleQuoted(string value)
+    {
+        return value
+            .Replace("'", "''")
+            .Replace("\u2018", "\u2018\u2018")
+            .Replace("\u2019", "\u2019\u2019")
+            .Replace("\u201A", "\u201A\u201A")
+            .Replace("\u201B", "\u201B\u201B");
+    }
+
+    /// <summary>
     /// Generates the standalone PowerShell script to wait for the host app to exit,
     /// copy extracted files over the installation directory, and restart the application.
     /// </summary>
     public static string BuildUpdateScript(int parentPid, string stagingDir, string targetDir, string exeName)
     {
-        string escapedStaging = stagingDir.TrimEnd('\\', '/').Replace("'", "''");
-        string escapedTarget = targetDir.TrimEnd('\\', '/').Replace("'", "''");
-        string escapedExeName = exeName.Replace("'", "''");
+        string escapedStaging = EscapePowerShellSingleQuoted(stagingDir.TrimEnd('\\', '/'));
+        string escapedTarget = EscapePowerShellSingleQuoted(targetDir.TrimEnd('\\', '/'));
+        string escapedExeName = EscapePowerShellSingleQuoted(exeName);
 
         var sb = new StringBuilder();
         sb.AppendLine("# ReVibranceGUI Auto-Update Script");
@@ -461,7 +486,8 @@ public class UpdateService : IUpdateService, IDisposable
 
     /// <summary>
     /// Generates updater script, spawns PowerShell helper, and terminates current process to unlock files.
-    /// Elevates via UAC if the installation folder is not user-writable.
+    /// Refuses to self-elevate into write-protected directories to prevent local privilege escalation
+    /// from user-writable staging paths.
     /// </summary>
     public void ApplyUpdateAndRestart(string stagingDir, string? targetDir = null, string? exeName = null)
     {
@@ -469,7 +495,12 @@ public class UpdateService : IUpdateService, IDisposable
         exeName ??= Path.GetFileName(Environment.ProcessPath ?? "ReVibranceGUI.exe");
         int parentPid = Environment.ProcessId;
 
-        bool writable = IsDirectoryWritable(targetDir);
+        if (!IsDirectoryWritable(targetDir))
+        {
+            throw new UnauthorizedAccessException(
+                "ReVibranceGUI is installed in a write-protected folder and cannot self-update automatically. " +
+                "Please download the latest release manually using 'View Release Notes' or move the app to a user-writable folder.");
+        }
 
         string updatesDir = Path.GetDirectoryName(stagingDir) ?? stagingDir;
         string scriptPath = Path.Combine(updatesDir, "apply-update.ps1");
@@ -488,28 +519,17 @@ public class UpdateService : IUpdateService, IDisposable
         var psi = new ProcessStartInfo
         {
             FileName = pwsh,
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\""
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
         };
 
-        if (!writable)
-        {
-            // Directory requires administrative privileges (e.g. Program Files)
-            psi.Verb = "runas";
-            psi.UseShellExecute = true;
-        }
-        else
-        {
-            // User-writable directory (e.g. AppData, Desktop, Portable folder)
-            psi.UseShellExecute = false;
-            psi.CreateNoWindow = true;
-            psi.WindowStyle = ProcessWindowStyle.Hidden;
-        }
-
-        Logger.Info($"Spawning updater script: {scriptPath} (Elevated: {!writable})");
-        Process.Start(psi);
+        Logger.Info($"Spawning updater script: {scriptPath}");
+        _startProcess(psi);
 
         // Terminate parent application cleanly so updater can overwrite locked binaries
-        Environment.Exit(0);
+        _exitProcess(0);
     }
 
     public void Dispose()

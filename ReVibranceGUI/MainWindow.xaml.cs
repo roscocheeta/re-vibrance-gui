@@ -33,6 +33,7 @@ namespace ReVibranceGUI
         private GlobalHotkey? _pauseHotkey;
         private bool _isInitializing = true;
         private bool _syncInFlight;
+        private long _sliderChangeVersion;
         private readonly IUpdateService _updateService;
         private UpdateInfo? _pendingUpdate;
 
@@ -97,12 +98,16 @@ namespace ReVibranceGUI
                 }
 
                 _syncInFlight = true;
+                long versionBeforeRead = _sliderChangeVersion;
                 try
                 {
-                    int currentHwLevel = await Task.Run(ReadDesktopVibranceLevel);
-                    if (!IsAutomatorRunning && currentHwLevel != (int)WindowsVibranceSlider.Value)
+                    int? currentHwLevel = await Task.Run(ReadDesktopVibranceLevel);
+                    if (currentHwLevel.HasValue
+                        && _sliderChangeVersion == versionBeforeRead
+                        && !IsAutomatorRunning
+                        && currentHwLevel.Value != (int)WindowsVibranceSlider.Value)
                     {
-                        WindowsVibranceSlider.Value = currentHwLevel;
+                        WindowsVibranceSlider.Value = currentHwLevel.Value;
                     }
                 }
                 catch (Exception ex)
@@ -178,7 +183,10 @@ namespace ReVibranceGUI
             if (!string.IsNullOrEmpty(settings.PauseHotkey))
             {
                 PauseHotkeyTextBox.Text = settings.PauseHotkey;
-                RegisterHotkeyFromString(settings.PauseHotkey);
+                if (EnablePauseHotkeyCheckBox.IsChecked == true)
+                {
+                    RegisterHotkeyFromString(settings.PauseHotkey);
+                }
             }
 
             CheckForUpdatesAsync();
@@ -208,7 +216,7 @@ namespace ReVibranceGUI
             }
         }
 
-        private static string FormatReleaseNotesSnippet(string notes)
+        internal static string FormatReleaseNotesSnippet(string notes)
         {
             if (string.IsNullOrWhiteSpace(notes))
             {
@@ -387,17 +395,19 @@ namespace ReVibranceGUI
         }
 
         /// <summary>
-        /// Reads the current desktop vibrance from the first available vendor (NVIDIA, then AMD, then Intel).
+        /// Reads the current desktop vibrance from the first available vendor that supports
+        /// hardware level queries (NVIDIA, then Intel). Returns null when only AMD (write-only ADL)
+        /// or no GPU is initialized so the sync timer never overwrites the user's slider.
         /// Safe to call from a background thread; takes the hardware lock.
         /// </summary>
-        private int ReadDesktopVibranceLevel()
+        private int? ReadDesktopVibranceLevel()
         {
             lock (_hardwareLock)
             {
                 if (_nvidiaProxy.IsInitialized) return _nvidiaProxy.GetCurrentVibranceLevel();
-                if (_amdProxy.IsInitialized) return _amdProxy.GetCurrentVibranceLevel();
                 if (_intelProxy.IsInitialized) return _intelProxy.GetCurrentVibranceLevel();
-                return VibranceMath.UiMin;
+                if (_amdProxy.IsInitialized && _amdProxy.SupportsHardwareRead) return _amdProxy.GetCurrentVibranceLevel();
+                return null;
             }
         }
 
@@ -429,7 +439,7 @@ namespace ReVibranceGUI
             else if (amd) HardwareIcon.Fill = AmdRed;
             else HardwareIcon.Fill = IntelBlue;
 
-            return ReadDesktopVibranceLevel();
+            return ReadDesktopVibranceLevel() ?? (_amdProxy.IsInitialized ? _amdProxy.GetCurrentVibranceLevel() : VibranceMath.UiMin);
         }
 
         // ──────────────────────────── Settings ───────────────────────────
@@ -545,6 +555,7 @@ namespace ReVibranceGUI
         {
             if (_isInitializing || WindowsVibranceValue == null) return;
 
+            _sliderChangeVersion++;
             int level = (int)WindowsVibranceSlider.Value;
             WindowsVibranceValue.Text = $"{level}%";
 

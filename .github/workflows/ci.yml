@@ -49,16 +49,98 @@ jobs:
       run: dotnet list package --vulnerable --include-transitive
 
     - name: Verify Formatting
-      run: |
-        dotnet format ReVibranceGUI/ReVibranceGUI.csproj --verify-no-changes
-        dotnet format ReVibranceGUI.Tests/ReVibranceGUI.Tests.csproj --verify-no-changes
-      continue-on-error: true
+      run: dotnet format ReVibranceGUI.sln --verify-no-changes
 
     - name: Build
-      run: dotnet build ReVibranceGUI.sln --configuration Release --no-restore
+      shell: pwsh
+      run: |
+        $buildArgs = @("build", "ReVibranceGUI.sln", "--configuration", "Release", "--no-restore")
+        if ("${{ github.ref }}" -like "refs/tags/v*") {
+          $tagVer = "${{ github.ref_name }}".TrimStart("v")
+          $buildArgs += "-p:Version=$tagVer"
+        }
+        & dotnet @buildArgs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    - name: Test
-      run: dotnet test ReVibranceGUI.sln --configuration Release --no-build --verbosity normal
+    - name: Test & Collect Coverage (CI-Safe)
+      run: >
+        dotnet test ReVibranceGUI.sln
+        --configuration Release
+        --no-build
+        --filter "Category!=LocalE2E"
+        --collect:"XPlat Code Coverage"
+        --settings coverlet.runsettings
+        --logger "trx;LogFileName=test-results.trx"
+        --results-directory TestResults
+        --verbosity normal
+
+    - name: Publish Test & Coverage Summary and Enforce Threshold
+      if: always()
+      shell: pwsh
+      run: |
+        $minLineCoverage = 45.0
+        $trx = Get-ChildItem -Path TestResults -Filter "*.trx" -Recurse | Select-Object -First 1
+        $cov = Get-ChildItem -Path TestResults -Filter "coverage.cobertura.xml" -Recurse | Select-Object -First 1
+
+        $summary = @("## Test & Coverage Summary", "")
+        if ($trx) {
+          [xml]$trxXml = Get-Content $trx.FullName
+          $counters = $trxXml.TestRun.ResultSummary.Counters
+          $summary += "- **Tests:** $($counters.passed) passed / $($counters.failed) failed / $($counters.total) total"
+        }
+
+        if ($cov) {
+          [xml]$covXml = Get-Content $cov.FullName
+          $linePct = [math]::Round([double]$covXml.coverage.'line-rate' * 100, 2)
+          $branchPct = [math]::Round([double]$covXml.coverage.'branch-rate' * 100, 2)
+          $summary += "- **Line Coverage:** $linePct% (minimum gate: $minLineCoverage%)"
+          $summary += "- **Branch Coverage:** $branchPct%"
+          $summary += ""
+          $summary += "| Class | Line Coverage | Branch Coverage |"
+          $summary += "| :--- | :---: | :---: |"
+          foreach ($cls in ($covXml.coverage.packages.package.classes.class | Sort-Object { [double]$_.'line-rate' } -Descending)) {
+            $cLine = [math]::Round([double]$cls.'line-rate' * 100, 1)
+            $cBranch = [math]::Round([double]$cls.'branch-rate' * 100, 1)
+            $summary += "| ``$($cls.name)`` | $cLine% | $cBranch% |"
+          }
+          $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+          if ($linePct -lt $minLineCoverage) {
+            Write-Error "Line coverage $linePct% is below the enforced minimum threshold of $minLineCoverage%."
+            exit 1
+          }
+        } else {
+          $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+        }
+
+    - name: Upload Test & Coverage Results
+      if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: test-results-and-coverage
+        path: TestResults/
+        retention-days: 7
+
+    - name: Verify Release Packaging Artifacts
+      shell: pwsh
+      run: |
+        $outDir = "ReVibranceGUI/bin/Release/net8.0-windows"
+        $required = @(
+          "ReVibranceGUI.exe",
+          "ReVibranceGUI.dll",
+          "ReVibranceGUI.deps.json",
+          "ReVibranceGUI.runtimeconfig.json",
+          "NvAPIWrapper.dll",
+          "Assets/app_icon.ico"
+        )
+        foreach ($f in $required) {
+          $full = Join-Path $outDir $f
+          if (-not (Test-Path $full)) {
+            Write-Error "Missing required release artifact: $full"
+            exit 1
+          }
+        }
+        Write-Output "All required release artifacts verified in $outDir."
 
     - name: Upload Build Artifact
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

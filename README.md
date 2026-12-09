@@ -36,7 +36,7 @@ This project is a complete C# WPF / .NET 8 architectural rewrite of the original
 - **Auto-Start Monitoring:** Automatically begin monitoring games when ReVibranceGUI launches.
 - **System Tray Controls:** Right-click the system tray icon to pause, resume, or exit the application.
 - **Global Pause Hotkey:** Easily pause and resume vibrance adjustments using a custom global keyboard shortcut.
-- **Native In-App Auto-Updater:** Automatically checks for GitHub releases, displays an interactive in-app update banner with release notes, verifies package SHA256 integrity, and applies updates with a single click without requiring UAC elevation for user-space installations.
+- **Native In-App Auto-Updater:** Automatically checks for GitHub releases, displays an interactive in-app update banner with release notes, enforces fail-closed SHA256 package verification, and applies updates in-place for user-writable portable installations without UAC elevation.
 
 ---
 
@@ -52,6 +52,8 @@ This project is a complete C# WPF / .NET 8 architectural rewrite of the original
 4. **Unified Math Engine:** NVIDIA, AMD, and Intel APIs scale vibrance differently. The core `VibranceMath` engine normalizes them into a unified, predictable `0%` to `100%` scale for the UI.
 5. **Multi-Monitor Awareness:** Target vibrance changes strictly to your *Primary* monitor, or broadcast them across *All* connected monitors.
 6. **Secure Native Auto-Updater:** In-app updates query the GitHub Releases API, stream the download with live progress reporting, verify SHA256 checksums before unpacking, and execute an atomic, detached PowerShell updater script that handles process termination, retries, and restarts.
+
+For full security guarantees and private vulnerability reporting instructions, see our [Security Policy](SECURITY.md).
 
 ---
 
@@ -95,6 +97,8 @@ dotnet list package --vulnerable --include-transitive
 
 The core Phase 1 modernization features are complete (see [Enhancements Archive](docs/enhancements.md)). Active future items include:
 
+- [ ] **.NET 10 Support:** Upgrade target framework to `.NET 10` (`net10.0-windows`) for long-term support, runtime performance improvements, and modern WPF enhancements.
+- [ ] **WinGet Package Support:** Publish and automate Windows Package Manager (`winget`) manifest submissions so users can install and upgrade via `winget install`.
 - [ ] **Community Hardware Testing:** Extended testing and feedback collection across AMD Radeon (RDNA 2/3) and Intel Arc graphics adapters.
 - [ ] **Additional Launchers:** Manifest scanners for EA App, Ubisoft Connect, and Xbox / Microsoft Store installations.
 - [ ] **Profile Sharing:** Export and import game profiles as portable `.json` files.
@@ -102,9 +106,14 @@ The core Phase 1 modernization features are complete (see [Enhancements Archive]
 
 ---
 
-## 🤝 Contributing
+## 🤝 Contributing & Documentation
 
-Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md) and [AI Agent Instructions](AGENTS.md) before submitting a Pull Request.
+Contributions are welcome! Please review our project guides before submitting a Pull Request:
+- [Contributing Guide](CONTRIBUTING.md)
+- [Testing & Verification Guide](TESTING.md)
+- [Security Policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+- [AI Agent Instructions](AGENTS.md)
 
 ---
 

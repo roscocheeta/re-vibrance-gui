@@ -6,10 +6,20 @@ namespace ReVibranceGUI.AMD
     public class ModernAmdVibranceProxy
     {
         private readonly IAmdAdapter? _amdAdapter;
+        private readonly Func<IEnumerable<DisplayDevice>> _getDisplays;
+        private int _lastAppliedLevel = 50;
+
         public bool IsInitialized { get; private set; }
+
+        /// <summary>
+        /// Upstream ADL wrapper does not expose a saturation getter, so external hardware sync
+        /// must not overwrite the UI slider from AMD reads.
+        /// </summary>
+        public bool SupportsHardwareRead => false;
 
         public ModernAmdVibranceProxy()
         {
+            _getDisplays = DisplayManager.GetDisplays;
             try
             {
                 _amdAdapter = Environment.Is64BitProcess ? new AmdAdapter64() : new AmdAdapter32();
@@ -19,6 +29,25 @@ namespace ReVibranceGUI.AMD
                 {
                     _amdAdapter.Init();
                     Logger.Info("AMD ADL initialized.");
+                }
+            }
+            catch (Exception ex)
+            {
+                IsInitialized = false;
+                Logger.Info($"AMD ADL not available ({ex.GetType().Name}); AMD support disabled.");
+            }
+        }
+
+        internal ModernAmdVibranceProxy(IAmdAdapter amdAdapter, Func<IEnumerable<DisplayDevice>>? getDisplays = null)
+        {
+            _amdAdapter = amdAdapter;
+            _getDisplays = getDisplays ?? DisplayManager.GetDisplays;
+            try
+            {
+                IsInitialized = _amdAdapter.IsAvailable();
+                if (IsInitialized)
+                {
+                    _amdAdapter.Init();
                 }
             }
             catch (Exception ex)
@@ -50,9 +79,9 @@ namespace ReVibranceGUI.AMD
         public int GetCurrentVibranceLevel()
         {
             // The upstream ADL wrapper does not expose a saturation getter.
-            // We MUST return the neutral default (50%), otherwise the UI slider initializes
-            // to 0% and instantly turns the user's screen black & white!
-            return 50;
+            // Return the last level we applied (defaulting to neutral 50% at startup)
+            // so startup never resets the screen to monochrome.
+            return _lastAppliedLevel;
         }
 
         public void SetVibranceLevel(int level, string targetDisplay = "All")
@@ -61,18 +90,21 @@ namespace ReVibranceGUI.AMD
 
             try
             {
-                int amdLevel = VibranceMath.UiToAmd(level);
+                int clamped = VibranceMath.ClampUi(level);
+                int amdLevel = VibranceMath.UiToAmd(clamped);
                 if (targetDisplay == "All")
                 {
                     _amdAdapter.SetSaturationOnAllDisplays(amdLevel);
+                    _lastAppliedLevel = clamped;
                 }
                 else if (targetDisplay == "Primary")
                 {
-                    var primary = DisplayManager.GetDisplays().FirstOrDefault(d => d.IsPrimary);
+                    var primary = _getDisplays().FirstOrDefault(d => d.IsPrimary);
                     if (primary != null)
                     {
                         // The AMD wrapper expects the display name
                         _amdAdapter.SetSaturationOnDisplay(amdLevel, primary.DeviceName);
+                        _lastAppliedLevel = clamped;
                     }
                 }
             }

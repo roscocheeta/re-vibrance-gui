@@ -113,8 +113,10 @@ namespace ReVibranceGUI.Services
                 }
                 else
                 {
-                    SafeApply(null);
-                    _currentlyAppliedProcess = null;
+                    if (SafeApply(null))
+                    {
+                        _currentlyAppliedProcess = null;
+                    }
                 }
             }
         }
@@ -124,21 +126,25 @@ namespace ReVibranceGUI.Services
             string? processName = _getForegroundProcessName();
             if (processName == null) return;
 
-            var targets = _targetProcesses;
             lock (_sync)
             {
+                var targets = _targetProcesses;
                 if (targets.TryGetValue(processName, out var profile))
                 {
                     if (_currentlyAppliedProcess != processName)
                     {
-                        SafeApply(profile);
-                        _currentlyAppliedProcess = processName;
+                        if (SafeApply(profile))
+                        {
+                            _currentlyAppliedProcess = processName;
+                        }
                     }
                 }
                 else if (_currentlyAppliedProcess != null)
                 {
-                    SafeApply(null);
-                    _currentlyAppliedProcess = null;
+                    if (SafeApply(null))
+                    {
+                        _currentlyAppliedProcess = null;
+                    }
                 }
             }
         }
@@ -166,15 +172,17 @@ namespace ReVibranceGUI.Services
             }
         }
 
-        private void SafeApply(GameProfile? profile)
+        private bool SafeApply(GameProfile? profile)
         {
             try
             {
                 _applyProfileAction(profile);
+                return true;
             }
             catch (Exception ex)
             {
                 Logger.Error($"Failed to apply profile", ex);
+                return false;
             }
         }
 

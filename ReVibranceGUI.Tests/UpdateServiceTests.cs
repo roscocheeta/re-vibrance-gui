@@ -313,6 +313,189 @@ public class UpdateServiceTests
         }
     }
 
+    [Theory]
+    [InlineData(null, HttpStatusCode.OK, "valid")]
+    [InlineData("https://github.com/.../file.sha256", HttpStatusCode.NotFound, "")]
+    [InlineData("https://github.com/.../file.sha256", HttpStatusCode.OK, "not-a-valid-hash")]
+    public async Task DownloadAndPrepareUpdateAsync_MissingOrUnusableChecksum_FailsClosed(
+        string? sha256Url, HttpStatusCode shaStatus, string shaBody)
+    {
+        string tempBase = Path.Combine(Path.GetTempPath(), $"ReVibrance_FailClosed_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempBase);
+
+        try
+        {
+            var mockHandler = new MockHttpMessageHandler(req =>
+            {
+                if (req.RequestUri != null && req.RequestUri.AbsoluteUri.EndsWith(".sha256"))
+                {
+                    return new HttpResponseMessage(shaStatus)
+                    {
+                        Content = new StringContent(shaBody, Encoding.UTF8, "text/plain")
+                    };
+                }
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(Encoding.UTF8.GetBytes("ZIP"))
+                };
+            });
+
+            using var httpClient = new HttpClient(mockHandler);
+            using var service = new UpdateService(httpClient);
+
+            var updateInfo = new UpdateInfo
+            {
+                Version = new Version(1, 0, 9),
+                TagName = "v1.0.9",
+                HtmlUrl = "https://github.com/...",
+                ReleaseNotes = "Notes",
+                ZipUrl = "https://github.com/.../ReVibranceGUI-v1.0.9.zip",
+                Sha256Url = sha256Url,
+                ZipSizeBytes = 3
+            };
+
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                service.DownloadAndPrepareUpdateAsync(updateInfo, baseUpdatesDir: tempBase));
+        }
+        finally
+        {
+            if (Directory.Exists(tempBase)) Directory.Delete(tempBase, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void BuildUpdateScript_EscapesAsciiAndTypographicSingleQuotes()
+    {
+        string target = @"C:\Users\Bob’s ‘Games’\App's";
+        string script = UpdateService.BuildUpdateScript(1234, @"C:\Temp\Stag'ing", target, "ReVibranceGUI.exe");
+
+        Assert.Contains("Bob\u2019\u2019s \u2018\u2018Games\u2019\u2019\\App''s", script);
+        Assert.Contains("Stag''ing", script);
+    }
+
+    [Fact]
+    public void ApplyUpdateAndRestart_WritableDirectory_SpawnsHiddenPowershellAndExitsZero()
+    {
+        string tempBase = Path.Combine(Path.GetTempPath(), $"ReVibrance_Apply_{Guid.NewGuid():N}");
+        string staging = Path.Combine(tempBase, "staging");
+        string target = Path.Combine(tempBase, "target");
+        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(target);
+
+        try
+        {
+            System.Diagnostics.ProcessStartInfo? capturedPsi = null;
+            int? capturedExitCode = null;
+
+            using var service = new UpdateService(
+                httpClient: null,
+                startProcess: psi => { capturedPsi = psi; return null; },
+                exitProcess: code => capturedExitCode = code);
+
+            service.ApplyUpdateAndRestart(staging, target, "ReVibranceGUI.exe");
+
+            Assert.NotNull(capturedPsi);
+            Assert.False(capturedPsi!.UseShellExecute);
+            Assert.True(capturedPsi.CreateNoWindow);
+            Assert.NotEqual("runas", capturedPsi.Verb);
+            Assert.Contains("apply-update.ps1", capturedPsi.Arguments);
+            Assert.Equal(0, capturedExitCode);
+            Assert.True(File.Exists(Path.Combine(tempBase, "apply-update.ps1")));
+        }
+        finally
+        {
+            if (Directory.Exists(tempBase)) Directory.Delete(tempBase, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ApplyUpdateAndRestart_UnwritableTargetDirectory_ThrowsUnauthorizedAccessException()
+    {
+        string tempBase = Path.Combine(Path.GetTempPath(), $"ReVibrance_Unwritable_{Guid.NewGuid():N}");
+        string staging = Path.Combine(tempBase, "staging");
+        Directory.CreateDirectory(staging);
+
+        try
+        {
+            using var service = new UpdateService(
+                httpClient: null,
+                startProcess: _ => throw new InvalidOperationException("Must not spawn process"),
+                exitProcess: _ => throw new InvalidOperationException("Must not exit"));
+
+            string missingTarget = Path.Combine(tempBase, "nonexistent_protected_dir");
+            Assert.Throws<UnauthorizedAccessException>(() =>
+                service.ApplyUpdateAndRestart(staging, missingTarget, "ReVibranceGUI.exe"));
+        }
+        finally
+        {
+            if (Directory.Exists(tempBase)) Directory.Delete(tempBase, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void BuildUpdateScript_SandboxedPowershellExecution_OverwritesRestartsAndCleansUp()
+    {
+        string tempBase = Path.Combine(Path.GetTempPath(), $"ReVibrance_PsE2E_{Guid.NewGuid():N}");
+        string staging = Path.Combine(tempBase, "staging");
+        string target = Path.Combine(tempBase, "target with spaces");
+        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(target);
+
+        try
+        {
+            // Seed old target file and new staged files (including harmless MockApp.cmd that writes restarted.marker)
+            File.WriteAllText(Path.Combine(target, "payload.txt"), "old-version");
+            File.WriteAllText(Path.Combine(staging, "payload.txt"), "new-version-1.0.9");
+            File.WriteAllText(
+                Path.Combine(staging, "MockApp.cmd"),
+                "@echo off\r\necho restarted > \"%~dp0restarted.marker\"\r\n");
+
+            // Start a short-lived dummy parent process that exits cleanly in 250ms
+            using var dummyParent = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = "-NoProfile -Command \"Start-Sleep -Milliseconds 250\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            Assert.NotNull(dummyParent);
+
+            string scriptPath = Path.Combine(tempBase, "apply-update.ps1");
+            string scriptContent = UpdateService.BuildUpdateScript(dummyParent!.Id, staging, target, "MockApp.cmd");
+            File.WriteAllText(scriptPath, scriptContent, Encoding.UTF8);
+
+            using var updater = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            Assert.NotNull(updater);
+            Assert.True(updater!.WaitForExit(15000), "Updater script did not finish within 15s");
+            Assert.Equal(0, updater.ExitCode);
+
+            // Wait briefly for MockApp.cmd to flush restarted.marker
+            string markerPath = Path.Combine(target, "restarted.marker");
+            for (int i = 0; i < 20 && !File.Exists(markerPath); i++)
+            {
+                Thread.Sleep(100);
+            }
+
+            Assert.Equal("new-version-1.0.9", File.ReadAllText(Path.Combine(target, "payload.txt")));
+            Assert.True(File.Exists(markerPath), "MockApp.cmd was not relaunched by updater script");
+            Assert.False(Directory.Exists(staging), "Staging directory should be cleaned up");
+            Assert.False(File.Exists(scriptPath), "Updater script should self-clean");
+        }
+        finally
+        {
+            if (Directory.Exists(tempBase))
+            {
+                try { Directory.Delete(tempBase, recursive: true); } catch { }
+            }
+        }
+    }
+
     private class MockHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler;
