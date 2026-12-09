@@ -13,9 +13,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="Assets\app_icon.ico">
+    <Resource Include="Assets\app_icon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    </Resource>
   </ItemGroup>
 
   <ItemGroup>

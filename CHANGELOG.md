@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Portable Profile Sharing:** Added `ProfileSharingService` and a minimal `⋯` overflow menu beside `+ Add Game` to export and import game profiles as portable `.json` bundles (automatically stripping local `ExePath` values for privacy, enforcing 2 MB / 500-profile bounds, sanitizing fields, and skipping duplicates on merge).
+- **Visual Regression UI Tests:** Added `VisualRegressionTests.cs` with committed golden PNG baselines (`ReVibranceGUI.Tests/VisualBaselines/`) verifying Dark mode, Light mode, and Update Banner layouts via `RenderTargetBitmap` with pixel-diff reporting.
+
+### Fixed
+- Applied `Padding` to `ContentPresenter` in `AccentButton` and `SecondaryButton` styles so button labels no longer hug container edges.
+- Embedded `Assets/app_icon.ico` as a WPF `Resource` (in addition to copying to output) with component-qualified pack URIs in `MainWindow.xaml` so offscreen visual tests and referenced hosts always resolve the app icon cleanly.
+
 ---
 
 ## [1.0.9] - 2026-12-09
