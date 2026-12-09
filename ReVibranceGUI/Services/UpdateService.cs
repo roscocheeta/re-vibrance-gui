@@ -128,6 +128,17 @@ public class UpdateService : IUpdateService, IDisposable
         return !string.IsNullOrEmpty(baseDir) && File.Exists(Path.Combine(baseDir, "coreclr.dll"));
     }
 
+    /// <summary>
+    /// Detects whether the application is running from a WinGet-managed installation directory
+    /// (user-scope %LOCALAPPDATA%\Microsoft\WinGet\Packages\ or machine-scope %ProgramFiles%\WinGet\Packages\).
+    /// </summary>
+    public static bool IsWinGetInstall(string? baseDir = null)
+    {
+        baseDir ??= AppContext.BaseDirectory;
+        return !string.IsNullOrEmpty(baseDir)
+            && baseDir.Replace('/', '\\').Contains(@"\WinGet\Packages\", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static bool IsStandaloneAssetName(string name) =>
         name.Contains("standalone", StringComparison.OrdinalIgnoreCase)
         || name.Contains("self-contained", StringComparison.OrdinalIgnoreCase);

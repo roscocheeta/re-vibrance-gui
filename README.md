@@ -62,7 +62,12 @@ For full security guarantees and private vulnerability reporting instructions, s
 
 To run ReVibranceGUI, you will need:
 - **OS:** Windows 10 or Windows 11 (x64)
-- **Download Options** from the [Releases](https://github.com/roscocheeta/re-vibrance-gui/releases) page:
+- **Install via WinGet (Recommended — no runtime required):**
+  ```powershell
+  winget install revibrancegui
+  ```
+  To update a WinGet-managed installation later, run `winget upgrade revibrancegui`.
+- **Manual Download Options** from the [Releases](https://github.com/roscocheeta/re-vibrance-gui/releases) page:
   - **Standard (Framework-Dependent, ~2 MB):** `ReVibranceGUI-vX.Y.Z.zip` — requires [.NET 10.0 Desktop Runtime (v10.0.x)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
   - **Standalone (Self-Contained, no runtime required):** `ReVibranceGUI-vX.Y.Z-win-x64-standalone.zip` — bundles the `.NET 10` runtime directly; just unzip and run `ReVibranceGUI.exe`.
 
@@ -99,7 +104,7 @@ dotnet list package --vulnerable --include-transitive
 The core Phase 1 modernization features are complete (see [Enhancements Archive](docs/enhancements.md)). Active future items include:
 
 - [x] **.NET 10 Support:** Upgrade target framework to `.NET 10` (`net10.0-windows`) for long-term support, runtime performance improvements, and modern WPF enhancements.
-- [ ] **WinGet Package Support:** Publish and automate Windows Package Manager (`winget`) manifest submissions so users can install and upgrade via `winget install`.
+- [x] **WinGet Package Support:** Publish and automate Windows Package Manager (`winget`) manifest submissions so users can install and upgrade via `winget install revibrancegui`.
 - [ ] **Community Hardware Testing:** Extended testing and feedback collection across AMD Radeon (RDNA 2/3) and Intel Arc graphics adapters.
 - [ ] **Additional Launchers:** Manifest scanners for EA App, Ubisoft Connect, and Xbox / Microsoft Store installations.
 - [x] **Profile Sharing:** Export and import game profiles as portable `.json` files.

@@ -205,6 +205,10 @@ namespace ReVibranceGUI
                     {
                         UpdateBannerTitle.Text = $"🚀 Update Available: {_pendingUpdate.TagName}";
                         UpdateBannerNotes.Text = FormatReleaseNotesSnippet(_pendingUpdate.ReleaseNotes);
+                        if (UpdateService.IsWinGetInstall())
+                        {
+                            InstallUpdateButton.Content = "Copy 'winget upgrade revibrancegui'";
+                        }
                         UpdateBanner.Visibility = Visibility.Visible;
                         UpdateTextBlock.Visibility = Visibility.Visible;
                     });
@@ -273,6 +277,26 @@ namespace ReVibranceGUI
         {
             if (_pendingUpdate == null)
             {
+                return;
+            }
+
+            if (UpdateService.IsWinGetInstall())
+            {
+                try
+                {
+                    System.Windows.Clipboard.SetText("winget upgrade revibrancegui");
+                    InstallUpdateButton.Content = "Copied! Run in terminal";
+                    InstallUpdateButton.IsEnabled = false;
+                    await Task.Delay(2500);
+                    InstallUpdateButton.Content = "Copy 'winget upgrade revibrancegui'";
+                    InstallUpdateButton.IsEnabled = true;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("Failed to copy winget upgrade command to clipboard", ex);
+                    UpdateStatusError.Text = "Run in terminal: winget upgrade revibrancegui";
+                    UpdateStatusError.Visibility = Visibility.Visible;
+                }
                 return;
             }
 
