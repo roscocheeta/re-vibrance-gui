@@ -7,7 +7,7 @@ Thank you for your interest in contributing to ReVibranceGUI! This document outl
 ## 🛠️ Development Setup
 
 - **Operating System:** Windows 10 or Windows 11
-- **SDK:** [.NET 8.0 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) (`net8.0-windows`)
+- **SDK:** [.NET 10.0 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) (`net10.0-windows`)
 - **IDE:** Visual Studio 2022 (with .NET desktop development workload) or Visual Studio Code
 
 ### Clone & Build

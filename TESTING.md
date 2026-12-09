@@ -41,7 +41,7 @@ Running WPF tests across multi-threaded MTA xUnit runners can cause race conditi
 Every build runs automated Roslyn analyzers to prevent security and binding regressions before code is ever committed:
 - **WpfAnalyzers (`WPFxxxx`):** Catches XAML binding typos, invalid DataContext types, and UI memory leaks at compile time.
 - **SecurityCodeScan (`SCSxxxx`):** Flags unsafe `Process.Start` calls, path traversal vulnerabilities, and insecure cryptographic usage.
-- **.NET 8 `<NuGetAudit>`:** Evaluates direct and transitive dependencies against the GitHub Advisory Database during `dotnet build`.
+- **.NET 10 `<NuGetAudit>`:** Evaluates direct and transitive dependencies against the GitHub Advisory Database during `dotnet build`.
 
 ---
 

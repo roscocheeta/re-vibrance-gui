@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0] - 2026-12-10
+
+### Changed
+- **Upgraded to .NET 10 (`net10.0-windows`):** Migrated `ReVibranceGUI` and `ReVibranceGUI.Tests` from `.NET 8` to `.NET 10` LTS, updated NuGet lockfiles, CI build/test runners, and CodeQL analysis (`codeql-action@v4`).
+- **Dual Release Packaging (Framework-Dependent & Self-Contained):** Releases now publish both `ReVibranceGUI-vX.Y.Z.zip` (lightweight, requires .NET 10 Desktop Runtime) and `ReVibranceGUI-vX.Y.Z-win-x64-standalone.zip` (self-contained with zero runtime prerequisites), each with its own `.sha256` checksum.
+- **Flavor-Aware Auto-Updater:** `UpdateService` now detects whether the running installation is self-contained (`coreclr.dll` present) or framework-dependent and automatically selects the matching `.zip` and `.sha256` release assets.
+
+---
+
 ## [1.1.0] - 2026-12-09
 
 ### Added
@@ -153,7 +162,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic game manifest scanners for Steam, Epic Games, GOG, and Blizzard Battle.net.
 - Modern Dark/Light/Auto themes, atomic JSON settings persistence, and xUnit test suite.
 
-[Unreleased]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/roscocheeta/re-vibrance-gui/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.0.9...v1.1.0
 [1.0.9]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.0.8...v1.0.9
 [1.0.8]: https://github.com/roscocheeta/re-vibrance-gui/compare/v1.0.7...v1.0.8

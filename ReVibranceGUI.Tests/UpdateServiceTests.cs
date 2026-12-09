@@ -496,6 +496,50 @@ public class UpdateServiceTests
         }
     }
 
+    [Fact]
+    public void ParseReleaseJson_DualFlavorAssets_SelectsMatchingZipAndChecksum()
+    {
+        const string dualJson = """
+        {
+          "tag_name": "v1.2.0",
+          "html_url": "https://github.com/roscocheeta/re-vibrance-gui/releases/tag/v1.2.0",
+          "body": "Dual packages",
+          "assets": [
+            {
+              "name": "ReVibranceGUI-v1.2.0.zip",
+              "browser_download_url": "https://example.com/ReVibranceGUI-v1.2.0.zip",
+              "size": 2000000
+            },
+            {
+              "name": "ReVibranceGUI-v1.2.0.zip.sha256",
+              "browser_download_url": "https://example.com/ReVibranceGUI-v1.2.0.zip.sha256",
+              "size": 95
+            },
+            {
+              "name": "ReVibranceGUI-v1.2.0-win-x64-standalone.zip",
+              "browser_download_url": "https://example.com/ReVibranceGUI-v1.2.0-win-x64-standalone.zip",
+              "size": 65000000
+            },
+            {
+              "name": "ReVibranceGUI-v1.2.0-win-x64-standalone.zip.sha256",
+              "browser_download_url": "https://example.com/ReVibranceGUI-v1.2.0-win-x64-standalone.zip.sha256",
+              "size": 115
+            }
+          ]
+        }
+        """;
+
+        var fxDep = UpdateService.ParseReleaseJson(dualJson, new Version(1, 1, 0), preferSelfContained: false);
+        Assert.NotNull(fxDep);
+        Assert.Equal("https://example.com/ReVibranceGUI-v1.2.0.zip", fxDep.ZipUrl);
+        Assert.Equal("https://example.com/ReVibranceGUI-v1.2.0.zip.sha256", fxDep.Sha256Url);
+
+        var standalone = UpdateService.ParseReleaseJson(dualJson, new Version(1, 1, 0), preferSelfContained: true);
+        Assert.NotNull(standalone);
+        Assert.Equal("https://example.com/ReVibranceGUI-v1.2.0-win-x64-standalone.zip", standalone.ZipUrl);
+        Assert.Equal("https://example.com/ReVibranceGUI-v1.2.0-win-x64-standalone.zip.sha256", standalone.Sha256Url);
+    }
+
     private class MockHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler;
