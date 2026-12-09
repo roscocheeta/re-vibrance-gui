@@ -592,6 +592,7 @@ namespace ReVibranceGUI
                 MonitoringDot.Fill = ActiveGreen;
                 MonitoringText.Text = "Active";
                 AddGameButton.IsEnabled = false;
+                ProfilesMenuButton.IsEnabled = false;
                 ProcessListBox.IsHitTestVisible = false;
                 ProcessListBox.Opacity = 0.5;
 
@@ -611,6 +612,7 @@ namespace ReVibranceGUI
                 MonitoringDot.Fill = IdleGrey;
                 MonitoringText.Text = fromHotkey ? "Paused" : "Idle";
                 AddGameButton.IsEnabled = true;
+                ProfilesMenuButton.IsEnabled = true;
                 ProcessListBox.IsHitTestVisible = true;
                 ProcessListBox.Opacity = 1.0;
             }
@@ -705,6 +707,91 @@ namespace ReVibranceGUI
             {
                 btn.ContextMenu.PlacementTarget = btn;
                 btn.ContextMenu.IsOpen = true;
+            }
+        }
+
+        private void ProfilesMenuButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is System.Windows.Controls.Button { ContextMenu: not null } btn)
+            {
+                ExportProfilesMenuItem.IsEnabled = TargetProcesses.Count > 0;
+                btn.ContextMenu.PlacementTarget = btn;
+                btn.ContextMenu.IsOpen = true;
+            }
+        }
+
+        private void ExportProfilesMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (TargetProcesses.Count == 0) return;
+
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Export Game Profiles",
+                Filter = "ReVibranceGUI Profiles (*.json)|*.json",
+                DefaultExt = ".json",
+                FileName = "revibrance-profiles.json"
+            };
+
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                ProfileSharingService.ExportToFile(TargetProcesses, dialog.FileName);
+                Logger.Info($"Exported {TargetProcesses.Count} profile(s) to {dialog.FileName}");
+                System.Windows.MessageBox.Show(
+                    $"Exported {TargetProcesses.Count} profile(s) successfully.",
+                    "Export Profiles", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Failed to export profiles", ex);
+                System.Windows.MessageBox.Show(
+                    $"Failed to export profiles: {ex.Message}",
+                    "Export Profiles", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void ImportProfilesMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Import Game Profiles",
+                Filter = "ReVibranceGUI Profiles (*.json)|*.json",
+                DefaultExt = ".json"
+            };
+
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                var (incoming, droppedInvalid) = ProfileSharingService.ImportFromFile(dialog.FileName);
+                var result = ProfileSharingService.MergeInto(TargetProcesses, incoming, droppedInvalid);
+
+                if (result.AddedCount > 0)
+                {
+                    _automator?.UpdateProfiles(TargetProcesses.ToList());
+                    ScheduleSave();
+                }
+
+                string summary = $"Imported {result.AddedCount} profile(s).";
+                if (result.SkippedDuplicateCount > 0)
+                {
+                    summary += $"\nSkipped {result.SkippedDuplicateCount} existing profile(s).";
+                }
+                if (result.DroppedInvalidCount > 0)
+                {
+                    summary += $"\nIgnored {result.DroppedInvalidCount} invalid entry(ies).";
+                }
+
+                Logger.Info($"Imported profiles from {dialog.FileName}: added={result.AddedCount}, skipped={result.SkippedDuplicateCount}, invalid={result.DroppedInvalidCount}");
+                System.Windows.MessageBox.Show(summary, "Import Profiles", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Failed to import profiles", ex);
+                System.Windows.MessageBox.Show(
+                    $"Failed to import profiles: {ex.Message}",
+                    "Import Profiles", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

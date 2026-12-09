@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ReVibranceGUI" Height="850" Width="520"
-        Icon="Assets/app_icon.ico"
+        Icon="pack://application:,,,/ReVibranceGUI;component/Assets/app_icon.ico"
         Background="{DynamicResource WindowBackground}"
         Foreground="{DynamicResource TextForeground}"
         ResizeMode="CanMinimize"
@@ -24,7 +24,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="BgBorder" Background="{TemplateBinding Background}" CornerRadius="6">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -170,7 +170,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="BgBorder" Background="{TemplateBinding Background}" CornerRadius="4">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -243,7 +243,7 @@
         <!-- Header -->
         <Grid Grid.Row="0" Margin="0,0,0,15">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Image Source="Assets/app_icon.ico" Width="28" Height="28" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <Image Source="pack://application:,,,/ReVibranceGUI;component/Assets/app_icon.ico" Width="28" Height="28" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                 <TextBlock Text="ReVibranceGUI" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Background="{DynamicResource SectionBackground}">
@@ -329,16 +329,30 @@
                 <!-- Header -->
                 <Grid Grid.Row="0" Margin="0,0,0,15">
                     <TextBlock Text="Monitored Games" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextForeground}" VerticalAlignment="Center"/>
-                    <Button x:Name="AddGameButton" Content="+ Add Game" HorizontalAlignment="Right" Style="{StaticResource SecondaryButton}" Click="AddGameButton_Click">
-                        <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="Auto-Scan Installed Games..." Click="ScanGamesMenuItem_Click"/>
-                                <MenuItem Header="Select from Running Processes..." Click="RunningProcessesMenuItem_Click"/>
-                                <Separator/>
-                                <MenuItem Header="Browse for .exe..." Click="BrowseMenuItem_Click"/>
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="AddGameButton" Content="+ Add Game" Style="{StaticResource SecondaryButton}" Click="AddGameButton_Click">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Auto-Scan Installed Games..." Click="ScanGamesMenuItem_Click"/>
+                                    <MenuItem Header="Select from Running Processes..." Click="RunningProcessesMenuItem_Click"/>
+                                    <Separator/>
+                                    <MenuItem Header="Browse for .exe..." Click="BrowseMenuItem_Click"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button x:Name="ProfilesMenuButton" Content="⋯" Width="32" Margin="6,0,0,0" Padding="0,6" FontWeight="Bold"
+                                Style="{StaticResource SecondaryButton}" Click="ProfilesMenuButton_Click"
+                                ToolTip="Import or Export Profiles"
+                                AutomationProperties.AutomationId="ProfilesMenuButton"
+                                AutomationProperties.Name="Import or Export Profiles">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem x:Name="ImportProfilesMenuItem" Header="Import Profiles (.json)..." Click="ImportProfilesMenuItem_Click"/>
+                                    <MenuItem x:Name="ExportProfilesMenuItem" Header="Export Profiles (.json)..." Click="ExportProfilesMenuItem_Click"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
                 <!-- List -->

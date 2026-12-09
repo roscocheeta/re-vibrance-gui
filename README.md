@@ -36,6 +36,7 @@ This project is a complete C# WPF / .NET 8 architectural rewrite of the original
 - **Auto-Start Monitoring:** Automatically begin monitoring games when ReVibranceGUI launches.
 - **System Tray Controls:** Right-click the system tray icon to pause, resume, or exit the application.
 - **Global Pause Hotkey:** Easily pause and resume vibrance adjustments using a custom global keyboard shortcut.
+- **Portable Profile Sharing:** Export and import game profiles as clean, machine-independent `.json` bundles (local file paths are automatically stripped for privacy) via the compact `⋯` menu beside `+ Add Game`.
 - **Native In-App Auto-Updater:** Automatically checks for GitHub releases, displays an interactive in-app update banner with release notes, enforces fail-closed SHA256 package verification, and applies updates in-place for user-writable portable installations without UAC elevation.
 
 ---
@@ -101,8 +102,8 @@ The core Phase 1 modernization features are complete (see [Enhancements Archive]
 - [ ] **WinGet Package Support:** Publish and automate Windows Package Manager (`winget`) manifest submissions so users can install and upgrade via `winget install`.
 - [ ] **Community Hardware Testing:** Extended testing and feedback collection across AMD Radeon (RDNA 2/3) and Intel Arc graphics adapters.
 - [ ] **Additional Launchers:** Manifest scanners for EA App, Ubisoft Connect, and Xbox / Microsoft Store installations.
-- [ ] **Profile Sharing:** Export and import game profiles as portable `.json` files.
-- [ ] **Visual Regression UI Tests:** Automated WPF layout and clipping tests using snapshot verification.
+- [x] **Profile Sharing:** Export and import game profiles as portable `.json` files.
+- [x] **Visual Regression UI Tests:** Automated WPF layout and clipping tests using snapshot verification.
 
 ---
 
