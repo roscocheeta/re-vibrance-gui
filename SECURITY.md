@@ -6,8 +6,8 @@ Security fixes and updates are provided for the latest release line only:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0.0 | :x:                |
+| 2.0.x   | :white_check_mark: |
+| < 2.0.0 | :x:                |
 
 We recommend staying on the latest release using the built-in auto-updater or downloading from [GitHub Releases](https://github.com/roscocheeta/re-vibrance-gui/releases).
 
