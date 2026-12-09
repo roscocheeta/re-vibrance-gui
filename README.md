@@ -3,13 +3,13 @@
 [![CI](https://github.com/roscocheeta/re-vibrance-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/roscocheeta/re-vibrance-gui/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/roscocheeta/re-vibrance-gui/actions/workflows/codeql.yml/badge.svg)](https://github.com/roscocheeta/re-vibrance-gui/actions/workflows/codeql.yml)
 [![Release](https://img.shields.io/github/v/release/roscocheeta/re-vibrance-gui?color=009688&label=release)](https://github.com/roscocheeta/re-vibrance-gui/releases)
-![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)
+![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)
 ![License](https://img.shields.io/badge/License-Educational%20%2F%20Personal-lightgrey)
 
 ReVibranceGUI is a lightweight, modern Windows desktop utility that automates NVIDIA, AMD, and Intel GPU vibrance (digital saturation) settings based on the currently active application.
 
-This project is a complete C# WPF / .NET 8 architectural rewrite of the original [vibranceGUI](https://github.com/juvander/vibranceGUI) tool (and draws inspiration from [SteffenCarlsen's fork](https://github.com/SteffenCarlsen/vibranceGUI)), replacing legacy Windows Forms components with modern APIs, robust background polling, and intelligent game-detection heuristics.
+This project is a complete C# WPF / .NET 10 architectural rewrite of the original [vibranceGUI](https://github.com/juvander/vibranceGUI) tool (and draws inspiration from [SteffenCarlsen's fork](https://github.com/SteffenCarlsen/vibranceGUI)), replacing legacy Windows Forms components with modern APIs, robust background polling, and intelligent game-detection heuristics.
 
 > [!WARNING]
 > **Experimental Hardware Support:** While ReVibranceGUI natively supports NVIDIA, AMD, and Intel GPUs, it has currently only been actively tested on NVIDIA hardware. AMD and Intel integrations are experimental and may not work exactly as intended. Bug reports are welcome!
@@ -61,10 +61,10 @@ For full security guarantees and private vulnerability reporting instructions, s
 ## 🚀 Usage Requirements
 
 To run ReVibranceGUI, you will need:
-- **OS:** Windows 10 or Windows 11
-- **Runtime:** [.NET 8.0 Desktop Runtime (v8.0.x)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) 
-
-Download the latest `ReVibranceGUI.exe` from the [Releases](https://github.com/roscocheeta/re-vibrance-gui/releases) page and run it.
+- **OS:** Windows 10 or Windows 11 (x64)
+- **Download Options** from the [Releases](https://github.com/roscocheeta/re-vibrance-gui/releases) page:
+  - **Standard (Framework-Dependent, ~2 MB):** `ReVibranceGUI-vX.Y.Z.zip` — requires [.NET 10.0 Desktop Runtime (v10.0.x)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+  - **Standalone (Self-Contained, no runtime required):** `ReVibranceGUI-vX.Y.Z-win-x64-standalone.zip` — bundles the `.NET 10` runtime directly; just unzip and run `ReVibranceGUI.exe`.
 
 ---
 
@@ -72,14 +72,14 @@ Download the latest `ReVibranceGUI.exe` from the [Releases](https://github.com/r
 
 ### Build Requirements
 - **OS:** Windows 10/11
-- **Framework:** .NET 8 SDK (`net8.0-windows`)
+- **Framework:** .NET 10 SDK (`net10.0-windows`)
 
 ### Compiling
 To build the project locally, run:
 ```bash
 dotnet build ReVibranceGUI.sln --configuration Release
 ```
-The executable will be located in `ReVibranceGUI/bin/Release/net8.0-windows/`.
+The executable will be located in `ReVibranceGUI/bin/Release/net10.0-windows/`.
 
 ### Testing & Verification
 We use `xUnit` with OS boundary contract testing and in-memory seams. For a detailed breakdown of what is covered, see our [Testing Guide](TESTING.md).
@@ -98,7 +98,7 @@ dotnet list package --vulnerable --include-transitive
 
 The core Phase 1 modernization features are complete (see [Enhancements Archive](docs/enhancements.md)). Active future items include:
 
-- [ ] **.NET 10 Support:** Upgrade target framework to `.NET 10` (`net10.0-windows`) for long-term support, runtime performance improvements, and modern WPF enhancements.
+- [x] **.NET 10 Support:** Upgrade target framework to `.NET 10` (`net10.0-windows`) for long-term support, runtime performance improvements, and modern WPF enhancements.
 - [ ] **WinGet Package Support:** Publish and automate Windows Package Manager (`winget`) manifest submissions so users can install and upgrade via `winget install`.
 - [ ] **Community Hardware Testing:** Extended testing and feedback collection across AMD Radeon (RDNA 2/3) and Intel Arc graphics adapters.
 - [ ] **Additional Launchers:** Manifest scanners for EA App, Ubisoft Connect, and Xbox / Microsoft Store installations.

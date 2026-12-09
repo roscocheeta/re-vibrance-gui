@@ -105,7 +105,7 @@ public class UpdateService : IUpdateService, IDisposable
             }
 
             var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            return ParseReleaseJson(json, currentVersion);
+            return ParseReleaseJson(json, currentVersion, preferSelfContained: IsSelfContainedInstall());
         }
         catch (OperationCanceledException)
         {
@@ -119,9 +119,25 @@ public class UpdateService : IUpdateService, IDisposable
     }
 
     /// <summary>
-    /// Parses GitHub release JSON payload to find newer valid versions with zip assets.
+    /// Detects whether the application directory contains a self-contained .NET runtime
+    /// (presence of coreclr.dll next to the executable).
     /// </summary>
-    public static UpdateInfo? ParseReleaseJson(string json, Version currentVersion)
+    internal static bool IsSelfContainedInstall(string? baseDir = null)
+    {
+        baseDir ??= AppContext.BaseDirectory;
+        return !string.IsNullOrEmpty(baseDir) && File.Exists(Path.Combine(baseDir, "coreclr.dll"));
+    }
+
+    private static bool IsStandaloneAssetName(string name) =>
+        name.Contains("standalone", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("self-contained", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Parses GitHub release JSON payload to find newer valid versions with zip assets.
+    /// Selects the asset flavor matching the current installation (framework-dependent vs standalone)
+    /// and pairs it with its exact matching .sha256 checksum asset.
+    /// </summary>
+    public static UpdateInfo? ParseReleaseJson(string json, Version currentVersion, bool preferSelfContained = false)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -146,9 +162,8 @@ public class UpdateService : IUpdateService, IDisposable
         string htmlUrl = root.TryGetProperty("html_url", out var urlEl) ? urlEl.GetString() ?? string.Empty : string.Empty;
         string body = root.TryGetProperty("body", out var bodyEl) ? bodyEl.GetString() ?? string.Empty : string.Empty;
 
-        string? zipUrl = null;
-        long zipSize = 0;
-        string? sha256Url = null;
+        var zipAssets = new List<(string Name, string Url, long Size)>();
+        var shaAssets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
         {
@@ -164,23 +179,39 @@ public class UpdateService : IUpdateService, IDisposable
 
                 if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
-                    zipUrl = downloadUrl;
-                    if (asset.TryGetProperty("size", out var sizeEl) && sizeEl.TryGetInt64(out var size))
-                    {
-                        zipSize = size;
-                    }
+                    long size = asset.TryGetProperty("size", out var sizeEl) && sizeEl.TryGetInt64(out var parsed) ? parsed : 0;
+                    zipAssets.Add((name, downloadUrl, size));
                 }
                 else if (name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase))
                 {
-                    sha256Url = downloadUrl;
+                    shaAssets[name] = downloadUrl;
                 }
             }
         }
 
-        if (string.IsNullOrEmpty(zipUrl))
+        if (zipAssets.Count == 0)
         {
             return null;
         }
+
+        var selectedZip = zipAssets.FirstOrDefault(z => IsStandaloneAssetName(z.Name) == preferSelfContained);
+        if (string.IsNullOrEmpty(selectedZip.Url))
+        {
+            selectedZip = zipAssets[0];
+        }
+
+        string? sha256Url = null;
+        if (shaAssets.TryGetValue(selectedZip.Name + ".sha256", out var exactSha))
+        {
+            sha256Url = exactSha;
+        }
+        else if (shaAssets.Count == 1)
+        {
+            sha256Url = shaAssets.Values.First();
+        }
+
+        string zipUrl = selectedZip.Url;
+        long zipSize = selectedZip.Size;
 
         return new UpdateInfo
         {
