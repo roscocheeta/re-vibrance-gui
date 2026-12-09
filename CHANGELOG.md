@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Upgraded to .NET 10 (`net10.0-windows`):** Migrated `ReVibranceGUI` and `ReVibranceGUI.Tests` from `.NET 8` to `.NET 10` LTS, updated NuGet lockfiles, CI build/test runners, and CodeQL analysis (`codeql-action@v4`).
+- **Dual Release Packaging (Framework-Dependent & Self-Contained):** Releases now publish both `ReVibranceGUI-vX.Y.Z.zip` (lightweight, requires .NET 10 Desktop Runtime) and `ReVibranceGUI-vX.Y.Z-win-x64-standalone.zip` (self-contained with zero runtime prerequisites), each with its own `.sha256` checksum.
+- **Flavor-Aware Auto-Updater:** `UpdateService` now detects whether the running installation is self-contained (`coreclr.dll` present) or framework-dependent and automatically selects the matching `.zip` and `.sha256` release assets.
+
 ---
 
 ## [1.1.0] - 2026-12-09

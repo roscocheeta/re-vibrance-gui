@@ -45,7 +45,7 @@ ReVibranceGUI is designed as a minimal, local-only Windows utility with defense-
 - **Atomic Local Persistence:** User settings (`%AppData%\ReVibranceGUI\settings.json`) are written atomically via temporary swap files and sanitized on load (rejecting UNC paths and enforcing strict field bounds).
 - **Automated Security Pipeline:** Every commit and Pull Request is gated by:
   - Compile-time SAST via `SecurityCodeScan` and `WpfAnalyzers` (`<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`)
-  - Transitive dependency auditing via `.NET 8 <NuGetAudit>`
+  - Transitive dependency auditing via `.NET 10 <NuGetAudit>`
   - Secret scanning via **Gitleaks**
   - Semantic taint-tracking analysis via **GitHub CodeQL**
 
