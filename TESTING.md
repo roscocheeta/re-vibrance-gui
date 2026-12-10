@@ -14,7 +14,7 @@ Instead of spinning up external drivers, physical GPU hardware, or external web 
 - **Game Scanners:** Steam, Epic, GOG, and Blizzard scanners tested end-to-end against temporary filesystem manifests and in-memory `IRegistryReader` fixtures.
 - **Auto-Updater:** Tested via in-memory `HttpMessageHandler` streams (validating fail-closed SHA256 checks, version parsing, and protected-directory refusal) plus a real sandboxed PowerShell dry-run E2E test of `apply-update.ps1`.
 - **Profile Sharing:** Tested via `ProfileSharingTests.cs` covering portable JSON export (local `ExePath` stripping), atomic file round-trips, raw-array compatibility, schema/size DoS guards, field sanitization, and duplicate-safe merging.
-- The full CI-safe suite (**119 tests**) executes in ~2 seconds with **0 external dependencies**.
+- The full CI-safe suite (**126 tests**) executes in ~2 seconds with **0 external dependencies**.
 
 ### 2. Local Interactive UI & Visual Regression E2E (`[Trait("Category", "LocalE2E")]`)
 WPF UI automation (`FlaUI.UIA3`) and offscreen visual regression tests live in `LocalUiE2ETests.cs` and `VisualRegressionTests.cs`, tagged with `[Trait("Category", "LocalE2E")]`:

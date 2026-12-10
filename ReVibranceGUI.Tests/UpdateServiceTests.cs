@@ -540,6 +540,18 @@ public class UpdateServiceTests
         Assert.Equal("https://example.com/ReVibranceGUI-v1.2.0-win-x64-standalone.zip.sha256", standalone.Sha256Url);
     }
 
+    [Theory]
+    [InlineData(@"C:\Users\Ross\AppData\Local\Microsoft\WinGet\Packages\roscocheeta.ReVibranceGUI_Microsoft.Winget.Source_8wekyb3d8bbwe\", true)]
+    [InlineData(@"C:\Program Files\WinGet\Packages\roscocheeta.ReVibranceGUI_Microsoft.Winget.Source_8wekyb3d8bbwe\", true)]
+    [InlineData(@"c:/users/ross/appdata/local/microsoft/winget/packages/roscocheeta.revibrancegui/", true)]
+    [InlineData(@"C:\Tools\ReVibranceGUI\", false)]
+    [InlineData(@"C:\Program Files\ReVibranceGUI\", false)]
+    [InlineData("", false)]
+    public void IsWinGetInstall_DetectsWinGetManagedPaths(string baseDir, bool expected)
+    {
+        Assert.Equal(expected, UpdateService.IsWinGetInstall(baseDir));
+    }
+
     private class MockHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler;

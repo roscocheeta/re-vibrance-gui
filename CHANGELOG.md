@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **WinGet Distribution Support:** Submitted `roscocheeta.ReVibranceGUI` (`revibrancegui` moniker) to `microsoft/winget-pkgs` using the self-contained `win-x64` standalone package, and added an optional `winget-publish` GitHub Actions job (`vedantmgoyal9/winget-releaser@v2`, enabled when `WINGET_PAT` is configured) to automate future version bumps.
+- **WinGet-Aware Update Banner:** `UpdateService.IsWinGetInstall()` detects user-scope and machine-scope `\WinGet\Packages\` installations and switches the in-app update button to `Copy 'winget upgrade revibrancegui'` so WinGet's local package database stays in sync.
+
 ---
 
 ## [2.0.0] - 2026-12-10
